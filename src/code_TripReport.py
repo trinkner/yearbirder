@@ -1742,7 +1742,7 @@ th {{ text-align: left; font-weight: bold; }}
 """
 
         # ---- title block ----
-        html += f"<p class='title'>{escape(self.lblLocation.text())}</p>"
+        html += f"<p class='title'>{escape(getattr(self, "headerLine", self.lblLocation.text()))}</p>"
         if self.lblDateRange.text():
             html += f"<p class='subtitle'>{escape(self.lblDateRange.text())}</p>"
         if self.lblDetails.text():

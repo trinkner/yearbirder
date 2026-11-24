@@ -70,6 +70,12 @@ class Ui_frmLocation(object):
         self.lblMostRecentlyVisited.setSizePolicy(sizePolicy)
         self.lblMostRecentlyVisited.setObjectName("lblMostRecentlyVisited")
         self.verticalLayout.addWidget(self.lblMostRecentlyVisited)
+        # half a line of space between the header and the tabs; scaleMe
+        # sizes it to the header font
+        self.spacerHeaderTabs = QtWidgets.QSpacerItem(
+            0, 8, QtWidgets.QSizePolicy.Policy.Minimum,
+            QtWidgets.QSizePolicy.Policy.Fixed)
+        self.verticalLayout.addItem(self.spacerHeaderTabs)
         self.tabLocation = QtWidgets.QTabWidget(self.scrollAreaWidgetContents)
         self.tabLocation.setObjectName("tabLocation")
         self.tabDates = QtWidgets.QWidget()

@@ -160,7 +160,7 @@ class LocationTotals(QMdiSubWindow, form_LocationTotals.Ui_frmLocationTotals):
         
         html = html + (
             "<H2>" + 
-            self.lblLocation.text() + 
+            getattr(self, "headerLine", self.lblLocation.text()) + 
             "</H2>"
             )        
 

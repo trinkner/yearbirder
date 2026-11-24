@@ -140,11 +140,16 @@ class RecordingsSpeciesGallery(QMdiSubWindow, form_SpeciesGallery.Ui_frmSpeciesG
                 break
         super().closeEvent(event)
 
-    def resizeEvent(self, event):
+    def _layoutHeader(self):
+        """Fit the header to its labels (one to three lines plus the count)
+        and put the scroll area under it."""
         header_h = max(self.headerFrame.sizeHint().height(), 50) + 10
         self.headerFrame.setGeometry(5, 27, self.width() - 10, header_h)
         self.scrollArea.setGeometry(5, 27 + header_h, self.width() - 10,
                                     self.height() - 35 - header_h)
+
+    def resizeEvent(self, event):
+        self._layoutHeader()
         QTimer.singleShot(0, self._onResize)
         return super().resizeEvent(event)
 
@@ -293,7 +298,9 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
         ]
 
         speciesCount = len(self._galleryItems)
-        self.lblTitle.setText("Species Gallery")
+        self.mdiParent.SetChildDetailsLabels(self, filter)
+        self.styleHeader(self.mdiParent.fontSize)
+        self._layoutHeader()   # a refresh at the same size gets no resizeEvent
         self.lblCount.setText(f"{speciesCount:,} species with recordings")
         self.setWindowTitle(
             filter.buildWindowTitle("Recordings Species Gallery", db,

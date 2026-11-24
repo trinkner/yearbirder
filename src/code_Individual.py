@@ -766,7 +766,10 @@ class Individual(QMdiSubWindow, form_Individual.Ui_frmIndividual):
         sub = code_Lists.Lists()
         sub.mdiParent = self.mdiParent
         sub.FillChecklists(filter)  
-        sub.lblLocation.setText("Checklists: " + species)
+        # Header reads "Checklists: <species>", with the type in blue like
+        # every other report's first line.
+        sub.headerLocation = species
+        self.mdiParent._prefixHeaderLocation(sub)
         self.parent().parent().addSubWindow(sub)
         self.mdiParent.PositionChildWindow(sub, self)
         sub.show()

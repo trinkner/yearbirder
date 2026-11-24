@@ -9,13 +9,16 @@ import code_Basemap
 import code_Lists
 import code_Individual
 import code_Stylesheet
+import code_Stats
 from collections import defaultdict
+from html import escape as html_escape
 
 # import the Qt components we'll use
 # do this so later we won't have to clutter our code with references to parent Qt classes 
 
 from PySide6.QtGui import (
     QAction,
+    QColor,
     QCursor,
     QDesktopServices,
     QFont,
@@ -38,10 +41,13 @@ from PySide6.QtWebEngineCore import (
 
 from PySide6.QtWidgets import (
     QApplication,
+    QHBoxLayout,
+    QWidget,
     QMessageBox,
     QPushButton,
     QTableWidgetItem,
     QHeaderView,
+    QSizePolicy,
     QMdiSubWindow
     )
 
@@ -83,6 +89,19 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         self.webMap = QWebEngineView(self.tabMap)
         self.webMap.setObjectName("webMap")
         self.horizontalLayout_2.addWidget(self.webMap)  
+
+        # Statistics tab, leftmost and shown first: the Statistics report for
+        # this one place (filled in FillStatistics).
+        self.tabStatistics = QWidget()
+        self.tabStatistics.setObjectName("tabStatistics")
+        statsLayout = QHBoxLayout(self.tabStatistics)
+        statsLayout.setContentsMargins(0, 0, 0, 0)
+        self.webStats = QWebEngineView(self.tabStatistics)
+        self.webStats.setObjectName("webStats")
+        # dark from the first frame, so the tab never flashes white
+        self.webStats.page().setBackgroundColor(QColor("#1e1f26"))
+        statsLayout.addWidget(self.webStats)
+        self.tabLocation.insertTab(0, self.tabStatistics, "Statistics")
         self.tabLocation.setCurrentIndex(0)
 
 
@@ -150,7 +169,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
 
     def ClickedTblDates(self):
         thisDate = self.tblDates.item(self.tblDates.currentRow(),  1).text()
-        thisLocation = self.lblLocation.text()
+        thisLocation = self.location
         
         tempFilter = code_Filter.Filter()
         
@@ -169,7 +188,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
 
         if selectedColumn > 1:
             thisDate = self.tblSpecies.item(selectedRow, selectedColumn).text()
-            thisLocation = self.lblLocation.text()
+            thisLocation = self.location
             
             tempFilter = code_Filter.Filter()
 
@@ -227,7 +246,11 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         header = self.tblDates.horizontalHeader()
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         
-        self.lblLocation.setText(location)
+        # "Location:" in the thematic blue, like the other reports' headers
+        self.lblLocation.setTextFormat(Qt.RichText)
+        self.lblLocation.setText(
+            f'<span style="color:{code_Stylesheet.CHART_PRIMARY}">Location:</span> '
+            + html_escape(location))
         if thisLocationDates:
             self.lblFirstVisited.setText("First visited: " + thisLocationDates[0])
             self.lblMostRecentlyVisited.setText("Most recently visited: " + thisLocationDates[-1])
@@ -301,9 +324,24 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         self.FillSpecies()
         # display the checklists tab
         self.FillChecklists(filter)
+        # display the statistics tab
+        self.FillStatistics(filter)
 
         self.scaleMe()
         self.resizeMe()
+
+
+    def FillStatistics(self, filter):
+        """The Statistics report limited to this location: the same figures
+        as Reports > Statistics, without the Regions section, the per-place
+        counts or the notes under the columns."""
+        db = self.mdiParent.db
+        sightings = db.GetSightings(filter)
+        report = code_Stats.StatsReport(self.mdiParent)
+        has_photos = db.photoDataFileOpenFlag
+        stats = report._computeStats(sightings, filter, has_photos)
+        self.webStats.setHtml(
+            report._generateHtml(stats, has_photos, dark=True, compact=True))
 
 
     def FillMap(self):
@@ -419,7 +457,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
 
 
     def FillSpecies(self):
-        location = self.lblLocation.text()
+        location = self.location
         tempFilter = code_Filter.Filter()
         tempFilter.setLocationType("Location")
         tempFilter.setLocationName(location)
@@ -497,7 +535,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
 
     def FillSpeciesForDate(self):
         self.lstSpecies.clear()
-        location = self.lblLocation.text()
+        location = self.location
         if self.tblDates.item(self.tblDates.currentRow(),  1) is not None:
             
             date = self.tblDates.item(self.tblDates.currentRow(),  1).text()      
@@ -566,7 +604,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         # add title information
         html = html + (
             "<H1>" + 
-            self.lblLocation.text() + 
+            html_escape("Location: " + self.location) + 
             "</H1>"
             )
         
@@ -632,7 +670,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         # create filter set to our current location
         filter = code_Filter.Filter()
         filter.setLocationType("Location")
-        filter.setLocationName(self.lblLocation.text())
+        filter.setLocationName(self.location)
 
         # for each date in tblDates, find the species and display them in a table
         for r in range(self.tblDates.rowCount()):
@@ -724,6 +762,12 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         self.lblFirstVisited.setFont(baseFont)
         self.lblMostRecentlyVisited.setFont(baseFont)
         self.lblLocationHierarchy.setFont(baseFont)
+
+        # half a header line of space above the tabs
+        self.spacerHeaderTabs.changeSize(
+            0, QFontMetrics(baseFont).lineSpacing() // 2,
+            QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        self.verticalLayout.invalidate()
 
         header = self.tblSpecies.horizontalHeader()
         metrics = QFontMetrics(QFont(YBFont, fontSize))

@@ -8,8 +8,7 @@ Three report modes share this window, each its own menu entry:
     "coverage"  species photographed vs seen, most wanted, single-photo species
 
 All three respect the current Sighting Filter and Media Filter, like every
-other Photos-menu report (the main Statistics report is the lone exception —
-it deliberately reports on everything).
+other report.
 
 Two rules shape what these reports show, both learned the hard way:
 

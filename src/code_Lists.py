@@ -310,7 +310,7 @@ class Lists(QMdiSubWindow, form_Lists.Ui_frmSpeciesList):
             if self.listType == "Locations":
                 locationName= self.tblList.item(self.tblList.currentRow(), 0).text()
             if self.listType == "Single Checklist":
-                locationName= self.lblLocation.text()
+                locationName = getattr(self, "headerLocation", self.lblLocation.text())
             if self.listType == "Checklists":
                 locationName= self.tblList.item(self.tblList.currentRow(), 3).text()
             self.mdiParent.setLocationFilter(locationName)
@@ -589,7 +589,7 @@ class Lists(QMdiSubWindow, form_Lists.Ui_frmSpeciesList):
 
 
     def CreateLocation(self):
-        location = self.lblLocation.text()
+        location = getattr(self, "headerLocation", self.lblLocation.text())
         sub = code_Location.Location()
         sub.mdiParent = self.mdiParent
         sub.FillLocation(location)
@@ -689,7 +689,7 @@ class Lists(QMdiSubWindow, form_Lists.Ui_frmSpeciesList):
             
         html = html + (
             "<H1>" + 
-            self.lblLocation.text() + 
+            getattr(self, "headerLine", self.lblLocation.text()) + 
             "</H1>"
             )
         

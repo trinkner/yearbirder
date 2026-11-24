@@ -221,7 +221,7 @@ class Families(QMdiSubWindow, form_Families.Ui_frmFamilies):
             
         html = html + (
             "<H1>" + 
-            self.lblLocation.text() + 
+            getattr(self, "headerLine", self.lblLocation.text()) + 
             "</H1>"
             )
         

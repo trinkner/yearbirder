@@ -26,7 +26,9 @@ class Ui_frmSpeciesGallery(object):
         self.horizontalLayoutHeader.setSpacing(6)
         self.horizontalLayoutHeader.setObjectName("horizontalLayoutHeader")
 
-        # Left: title + count labels
+        # Left: the usual three-line report header (location, dates, other
+        # filter settings — filled by MainWindow.SetChildDetailsLabels), then
+        # the species count
         self.frameLabels = QtWidgets.QFrame(self.headerFrame)
         self.frameLabels.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         self.frameLabels.setFrameShadow(QtWidgets.QFrame.Shadow.Plain)
@@ -37,14 +39,12 @@ class Ui_frmSpeciesGallery(object):
         self.verticalLayoutLabels.setSpacing(4)
         self.verticalLayoutLabels.setObjectName("verticalLayoutLabels")
 
-        self.lblTitle = QtWidgets.QLabel(self.frameLabels)
-        font = QtGui.QFont()
-        font.setPointSize(14)
-        font.setBold(True)
-        self.lblTitle.setFont(font)
-        self.lblTitle.setWordWrap(True)
-        self.lblTitle.setObjectName("lblTitle")
-        self.verticalLayoutLabels.addWidget(self.lblTitle)
+        for name in ("lblLocation", "lblDateRange", "lblDetails"):
+            lbl = QtWidgets.QLabel(self.frameLabels)
+            lbl.setWordWrap(True)
+            lbl.setObjectName(name)
+            setattr(self, name, lbl)
+            self.verticalLayoutLabels.addWidget(lbl)
 
         self.lblCount = QtWidgets.QLabel(self.frameLabels)
         font2 = QtGui.QFont()
@@ -114,14 +114,23 @@ class Ui_frmSpeciesGallery(object):
         _translate = QtCore.QCoreApplication.translate
         frmSpeciesGallery.setWindowTitle(
             _translate("frmSpeciesGallery", "Species Gallery"))
-        self.lblTitle.setText(
-            _translate("frmSpeciesGallery", "Species Gallery"))
         self.lblCount.setText(
             _translate("frmSpeciesGallery", ""))
         self.buttonSlideshow.setText(
             _translate("frmSpeciesGallery", "Slideshow"))
         self.buttonShowAll.setText(
             _translate("frmSpeciesGallery", "Show All"))
+
+    def styleHeader(self, fontSize):
+        """Size the header like the other reports' (code_Photos.scaleMe):
+        location 1.4x and dates/details 1.2x the app font, all bold."""
+        from math import floor
+        from code_Stylesheet import YBFont
+        self.lblLocation.setFont(QtGui.QFont(YBFont, floor(fontSize * 1.4)))
+        self.lblDateRange.setFont(QtGui.QFont(YBFont, floor(fontSize * 1.2)))
+        self.lblDetails.setFont(QtGui.QFont(YBFont, floor(fontSize * 1.2)))
+        for lbl in (self.lblLocation, self.lblDateRange, self.lblDetails):
+            lbl.setStyleSheet("QLabel { font: bold }")
 
 
 import icons_rc

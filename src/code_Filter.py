@@ -526,15 +526,81 @@ class Filter():
 
         return windowTitle
 
+    def describeMedia(self):
+        """Return a human-readable summary of this filter's Media Filter
+        settings, joined with "; " like describeScope, or "" when none are set.
+        Shared by window titles (buildWindowTitle) and the third header line of
+        the text reports (MainWindow.SetChildDetailsLabels), so both read alike.
+        Values appear as the Media Filter combos show them, with a unit or
+        label added where a bare number would be ambiguous ("f/5.6", "ISO 800",
+        "Photo rating 4 to 5")."""
+
+        def _range(lo, hi, fmt=lambda v: v):
+            if lo != "" and hi != "":
+                return fmt(lo) if lo == hi else fmt(lo) + " to " + fmt(hi)
+            if lo != "":
+                return fmt(lo) + " or more"
+            if hi != "":
+                return fmt(hi) + " or less"
+            return ""
+
+        def _fNumber(v):
+            v = str(v)
+            return v if v.lower().startswith("f") else "f/" + v
+
+        parts = []
+
+        def _add(text, label=""):
+            if text:
+                parts.append(label + text)
+
+        presence = {"Has photo":        "Sightings with photos",
+                    "No photo":         "Sightings without photos",
+                    "Photographed":     "Photographed species",
+                    "Not photographed": "Unphotographed species",
+                    "Recorded":         "Recorded species",
+                    "Not recorded":     "Unrecorded species"}
+
+        # Photos
+        _add(presence.get(self.sightingHasPhoto, self.sightingHasPhoto))
+        _add(presence.get(self.speciesHasPhoto, self.speciesHasPhoto))
+        _add(_range(self.startRating, self.endRating), "Photo rating ")
+        _add(self.camera)
+        _add(self.lens)
+        _add(_range(self.startShutterSpeed, self.endShutterSpeed,
+                    lambda v: str(v) + " s"))
+        _add(_range(self.startAperture, self.endAperture, _fNumber))
+        _add(_range(self.startFocalLength, self.endFocalLength))
+        _add(_range(self.startIso, self.endIso), "ISO ")
+
+        # Recordings
+        _add(presence.get(self.speciesHasRecording, self.speciesHasRecording))
+        _add(_range(self.startRecordingRating, self.endRecordingRating),
+             "Recording rating ")
+        _add(self.channels)
+        _add(_range(self.startDuration, self.endDuration))
+        _add(_range(self.startSampleRate, self.endSampleRate))
+        _add(", ".join(self.bitDepths))
+        _add(self.device)
+        _add(self.microphone)
+
+        return "; ".join(str(p) for p in parts)
+
+
     def buildWindowTitle(self, prefix, db, count=None, countUnit=""):
         """Return a descriptive MDI child window title for this filter.
 
         Taxonomy: shows only the most specific level set — species, then family,
         then order.  Location: shows only the single active level (the filter
         only ever carries one at a time).  An optional count and unit label are
-        appended in parentheses, e.g. "(42 Species)".
+        appended in parentheses, e.g. "(42 Species)".  Any Media Filter
+        settings follow the sighting scope, before the count, since every
+        report that takes this filter narrows its results by them too.
         """
         windowTitle = self.describeScope(db)
+        media = self.describeMedia()
+        if media:
+            windowTitle = windowTitle + "; " + media
         countSuffix = " (" + str(count) + (" " + countUnit if countUnit else "") + ")" if count is not None else ""
         return prefix + ": " + windowTitle + countSuffix
 

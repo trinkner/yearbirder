@@ -49,6 +49,8 @@ import json
 import urllib.request
 import urllib.error
 
+from natsort import natsorted
+
 import code_ThumbnailCache
 
 from math import (
@@ -2505,12 +2507,12 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
             if w == self.cboCamera:
                 w.addItem("All Cameras")
                 w.insertSeparator(1)
-                w.addItems(self.db.cameraList)
+                w.addItems(natsorted(self.db.cameraList, key=str.casefold))
 
             if w == self.cboLens:
                 w.addItem("All Lenses")
                 w.insertSeparator(1)
-                w.addItems(self.db.lensList)
+                w.addItems(natsorted(self.db.lensList, key=str.casefold))
 
             if w == self.cboStartShutterSpeedRange:
                 w.addItem("All")
@@ -4243,10 +4245,16 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
             self.CreateMessageNoFile()
             return
 
+        # Follows the current filter like every other report; only the
+        # startup copy (CreateStatsOnLoad) reports on everything.
+        filter = self.GetGeneralFilter()
+        if filter is None:
+            return
+
         sub = code_Stats.Stats()
         sub.mdiParent = self
 
-        if sub.FillStats(code_Filter.Filter()) is True:
+        if sub.FillStats(filter) is True:
             self.mdiArea.addSubWindow(sub)
             self.PositionChildWindow(sub, self)
             sub.show()
@@ -6428,29 +6436,6 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
         order = filter.getOrder()
         commonNameSearch = filter.getCommonNameSearch()
         conservationStatus = filter.getConservationStatus()
-        sightingPhotographed = filter.getSightingHasPhoto()
-        speciesPhotographed = filter.getSpeciesHasPhoto()
-        camera = filter.getCamera()
-        lens = filter.getLens()
-        startShutterSpeed = filter.getStartShutterSpeed()
-        endShutterSpeed = filter.getEndShutterSpeed()
-        startAperture = filter.getStartAperture()
-        endAperture = filter.getEndAperture()
-        startIso = filter.getStartIso()
-        endIso = filter.getEndIso()
-        startFocalLength = filter.getStartFocalLength()
-        endFocalLength = filter.getEndFocalLength()
-        speciesRecorded = filter.getSpeciesHasRecording()
-        channels = filter.getChannels()
-        startRecordingRating = filter.getStartRecordingRating()
-        endRecordingRating = filter.getEndRecordingRating()
-        startDuration = filter.getStartDuration()
-        endDuration = filter.getEndDuration()
-        startSampleRate = filter.getStartSampleRate()
-        endSampleRate = filter.getEndSampleRate()
-        bitDepths = filter.getBitDepths()
-        device = filter.getDevice()
-        microphone = filter.getMicrophone()
 
         # set main location label, using "All Locations" if none others are selected
         if locationName == "":   
@@ -6467,7 +6452,19 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
         
         if speciesName != "":
             sub.lblLocation.setText(speciesName +": " + sub.lblLocation.text())
-            
+
+        # The first line leads with the window's type ("Species: California"),
+        # taken from the window title's own prefix so the two always agree.
+        # Callers set the title just after this, and some retitle later (a
+        # count changes), so follow the title rather than read it once.  The
+        # plain text stays in headerLocation for code that needs the place.
+        sub.headerLocation = sub.lblLocation.text()
+        if not getattr(sub, "_headerFollowsTitle", False):
+            sub._headerFollowsTitle = True
+            sub.windowTitleChanged.connect(
+                lambda _title, s=sub: MainWindow._prefixHeaderLocation(s))
+        MainWindow._prefixHeaderLocation(sub)
+
         # set main date range label, using "AllDates" if none others are selected
         detailsText = ""
         dateText = ""
@@ -6508,108 +6505,10 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
         if conservationStatus != "":
             detailsText = detailsText + "; " + conservationStatus
 
-        if sightingPhotographed == "Has photo":
-            detailsText = detailsText + "; " + "Sightings with photos"
-        if sightingPhotographed == "No photo":
-            detailsText = detailsText + "; " + "Sightings without photos"
-
-        if speciesPhotographed == "Photographed":
-            detailsText = detailsText + "; " + "Photographed species"
-        if speciesPhotographed == "Not photographed":
-            detailsText = detailsText + "; " + "Unphotographed species"
-            
-        if camera != "":
-            detailsText = detailsText + "; " + camera            
-
-        if lens != "":
-            detailsText = detailsText + "; " + lens
-            
-        if startShutterSpeed != "" and endShutterSpeed != "":
-            if startShutterSpeed == endShutterSpeed:
-                detailsText = detailsText + "; Speed: " + startShutterSpeed
-            else:
-                detailsText = detailsText + "; Speed: " + startShutterSpeed + " to " + endShutterSpeed 
-        if startShutterSpeed != "" and endShutterSpeed == "":
-            detailsText = detailsText + "; Speed: from " + startShutterSpeed
-        if startShutterSpeed == "" and endShutterSpeed != "":
-            detailsText = detailsText + "; Speed: to " + endShutterSpeed
-
-        if startAperture != "" and endAperture != "":
-            if startAperture == endAperture:
-                detailsText = detailsText + "; Aperture: " + startAperture
-            else:
-                detailsText = detailsText + "; Aperture: " + startAperture + " to " + endAperture 
-        if startAperture != "" and endAperture == "":
-            detailsText = detailsText + "; Aperture: from " + startAperture
-        if startAperture == "" and endAperture != "":
-            detailsText = detailsText + "; Aperture: to " + endAperture
-            
-        if startFocalLength != "" and endFocalLength != "":
-            if startFocalLength == endFocalLength:
-                detailsText = detailsText + "; Focal Length: " + startFocalLength
-            else:
-                detailsText = detailsText + "; Focal Length: " + startFocalLength + " to " + endFocalLength 
-        if startFocalLength != "" and endFocalLength == "":
-            detailsText = detailsText + "; Focal Length: from " + startFocalLength
-        if startFocalLength == "" and endFocalLength != "":
-            detailsText = detailsText + "; Focal Length: to " + endFocalLength
-            
-        if startIso != "" and endIso != "":
-            if startIso == endIso:
-                detailsText = detailsText + "; ISO: " + startIso
-            else:
-                detailsText = detailsText + "; ISO: " + startIso + " to " + endIso 
-        if startIso != "" and endIso == "":
-            detailsText = detailsText + "; ISO: from " + startIso
-        if startIso == "" and endIso != "":
-            detailsText = detailsText + "; ISO: to " + endIso
-
-        # recording (audio) filter fields
-        if speciesRecorded == "Recorded":
-            detailsText = detailsText + "; Recorded species"
-        if speciesRecorded == "Not recorded":
-            detailsText = detailsText + "; Unrecorded species"
-
-        if channels != "":
-            detailsText = detailsText + "; " + channels
-
-        if startRecordingRating != "" and endRecordingRating != "":
-            if startRecordingRating == endRecordingRating:
-                detailsText = detailsText + "; Recording rating: " + startRecordingRating
-            else:
-                detailsText = detailsText + "; Recording rating: " + startRecordingRating + " to " + endRecordingRating
-        if startRecordingRating != "" and endRecordingRating == "":
-            detailsText = detailsText + "; Recording rating: from " + startRecordingRating
-        if startRecordingRating == "" and endRecordingRating != "":
-            detailsText = detailsText + "; Recording rating: to " + endRecordingRating
-
-        if startDuration != "" and endDuration != "":
-            if startDuration == endDuration:
-                detailsText = detailsText + "; Duration: " + startDuration
-            else:
-                detailsText = detailsText + "; Duration: " + startDuration + " to " + endDuration
-        if startDuration != "" and endDuration == "":
-            detailsText = detailsText + "; Duration: from " + startDuration
-        if startDuration == "" and endDuration != "":
-            detailsText = detailsText + "; Duration: to " + endDuration
-
-        if startSampleRate != "" and endSampleRate != "":
-            if startSampleRate == endSampleRate:
-                detailsText = detailsText + "; Sample rate: " + startSampleRate
-            else:
-                detailsText = detailsText + "; Sample rate: " + startSampleRate + " to " + endSampleRate
-        if startSampleRate != "" and endSampleRate == "":
-            detailsText = detailsText + "; Sample rate: from " + startSampleRate
-        if startSampleRate == "" and endSampleRate != "":
-            detailsText = detailsText + "; Sample rate: to " + endSampleRate
-
-        if bitDepths:
-            detailsText = detailsText + "; " + ", ".join(bitDepths)
-
-        if device != "":
-            detailsText = detailsText + "; " + device
-        if microphone != "":
-            detailsText = detailsText + "; " + microphone
+        # Media Filter settings, worded exactly as in the window title
+        media = filter.describeMedia()
+        if media != "":
+            detailsText = detailsText + "; " + media
 
         #remove leading "; "
         dateText = dateText[2:]
@@ -6628,6 +6527,30 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
             sub.lblDetails.setVisible(True)
        
     
+    @staticmethod
+    def _prefixHeaderLocation(sub):
+        """Set a report's first header line to "<window type>: <location>",
+        the type being everything before the first ": " in its window title,
+        drawn in the thematic blue so it reads apart from the place.  Until a
+        title with a prefix is set, the line is the location alone.
+
+        The label holds rich text, so printouts take the plain line from
+        sub.headerLine instead of lblLocation.text()."""
+        import html
+        location = getattr(sub, "headerLocation", "")
+        title = sub.windowTitle()
+        sub.lblLocation.setTextFormat(Qt.RichText)
+        if ": " in title:
+            windowType = title.split(": ", 1)[0]
+            sub.headerLine = windowType + ": " + location
+            sub.lblLocation.setText(
+                f'<span style="color:{code_Stylesheet.CHART_PRIMARY}">'
+                f'{html.escape(windowType)}:</span> {html.escape(location)}')
+        else:
+            sub.headerLine = location
+            sub.lblLocation.setText(html.escape(location))
+
+
     def FillMainComboBoxes(self):
         
         # use the master lists in db to populate the 4 location comboboxes

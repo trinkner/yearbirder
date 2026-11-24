@@ -57,177 +57,29 @@ def _tiebreak_species(tied_names, date, species_date_photos, want_latest):
     return sorted(tied_names)[0]
 
 
-class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
+class StatsReport:
+    """Computes the Statistics figures and renders the report page.
 
-    resized = Signal()
-    contentReady = Signal()   # report loaded and window sized to fit it
+    Shared by the Statistics window and the Location report's Statistics tab;
+    it needs only mdiParent (for the database, taxonomy year and scale).
+    """
 
-    def __init__(self):
-        super(self.__class__, self).__init__()
-        self.setupUi(self)
-        self.setAttribute(Qt.WA_DeleteOnClose, True)
-        icon = QIcon()
-        icon.addPixmap(QPixmap(":/icon_statistics_white.png"), QIcon.Normal, QIcon.Off)
-        self.setWindowIcon(icon)
-        self.mdiParent = ""
-        self.filter = code_Filter.Filter()
-        self._stats = {}
-        self.webView = None   # created lazily in FillStats to avoid starting
-                              # the QtWebEngineProcess at app startup
-        self.resized.connect(self.resizeMe)
-
-
-    def resizeEvent(self, event):
-        self.resized.emit()
-        return super(self.__class__, self).resizeEvent(event)
-
-
-    def resizeMe(self):
-        windowWidth  = self.frameGeometry().width()
-        windowHeight = self.frameGeometry().height()
-        self.scrollArea.setGeometry(5, 27, windowWidth - 10, windowHeight - 35)
-        if self.webView is not None:
-            self.webView.setGeometry(5, 27, windowWidth - 10, windowHeight - 35)
-
-
-    def scaleMe(self):
-        scaleFactor  = self.mdiParent.scaleFactor
-        has_photos   = getattr(self, "_has_photos", False)
-        windowWidth  = int((1000 if has_photos else 640) * scaleFactor)
-        # Windows renders the report taller (Segoe UI metrics), so the window
-        # is fitted to the measured content height after the page loads
-        # (_fitToContent).  Start ABOVE the real need on purpose: the fit can
-        # only shrink the window then, and the pre-fit layout never contains a
-        # scrollbar — Chromium's last hidden frame is what shows at reveal, so
-        # a scrollbar in it would briefly flash on screen before the renderer
-        # catches up.
-        windowHeight = int((830 if sys.platform == "win32" else 760) * scaleFactor)
-        # Never resize while maximized: Qt honours it but leaves the window
-        # reporting isMaximized(), so it ends up small inside an MDI that
-        # still believes it is maximized.  A maximized window is already the
-        # size it should be.
-        if self.isMaximized():
-            return
-        self.resize(windowWidth, windowHeight)
-
-
-    @code_MediaRefresh.media_report(is_content=True)   # Stats shows media counts
-    def FillStats(self, filter):
-        self.filter = filter
-        sightings = self.mdiParent.db.GetSightings(filter)
-        if not sightings:
-            return False
-
-        has_photos = self.mdiParent.db.photoDataFileOpenFlag
-        self._stats = self._computeStats(sightings, has_photos)
-        had_photos = getattr(self, "_has_photos", None)
-        self._has_photos = has_photos
-
-        # Lazy-create the QWebEngineView the first time it's needed.
-        # This defers the expensive QtWebEngineProcess startup until the
-        # Stats window is actually populated, keeping app launch fast.
-        if self.webView is None:
-            # Size the window to its final dimensions BEFORE creating the view:
-            # Chromium lays the page out at the view's creation size, and while
-            # the window is hidden later resizes may never reach the renderer —
-            # a view created at the small Designer default gets a narrow,
-            # extra-tall layout that poisons _fitToContent's measurement.
-            self.scaleMe()
-            self.webView = QWebEngineView(self)
-            self.webView.setObjectName("webView")
-            self.webView.page().setBackgroundColor(QColor("#1e1f26"))
-            QWebEngineProfile.defaultProfile().settings().setAttribute(
-                QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
-            windowWidth  = self.frameGeometry().width()
-            windowHeight = self.frameGeometry().height()
-            self.webView.setGeometry(5, 27, windowWidth - 10, windowHeight - 35)
-            self.webView.loadFinished.connect(self._fitToContent)
-
-        elif had_photos is not None and had_photos != has_photos:
-            # The report gains a third column the moment a media catalog
-            # appears, and loses it again when one closes — but scaleMe only
-            # runs when the view is first built, so a refresh would keep the
-            # old width and clip the media section off the right-hand edge.
-            self.scaleMe()
-            self.resizeMe()
-
-        self.setWindowTitle(filter.buildWindowTitle("Statistics", self.mdiParent.db))
-        self.webView.setHtml(self._generateHtml(self._stats, self._has_photos, dark=True))
-        return True
-
-
-    def _fitToContent(self, ok=True):
-        """Resize the window so the whole report fits without a scrollbar.
-
-        The report's rendered height varies with platform font metrics — the
-        Windows Segoe UI layout runs taller than the macOS one the 760px
-        design height was tuned for, and a fixed bump wasn't reliable either.
-        So on Windows, measure the report's actual height in the page and
-        size the window to it, capped to the MDI area.  Emits contentReady
-        when finished so a caller can reveal a hidden window only once it has
-        its final size (no visible resize jerk).
-
-        Two measurement subtleties: documentElement.scrollHeight is useless
-        here (it never reports less than the viewport, so the window could
-        only ever ratchet taller — measure the .grid element instead), and at
-        loadFinished the renderer may still be laid out at a stale window
-        size (scaleMe's resize propagates to Chromium asynchronously), so
-        measure → resize → re-measure until the height converges.
-        """
-        if not ok or sys.platform != "win32" or self.webView is None:
-            self.contentReady.emit()
-            return
-        self._fitAttempts = 0
-        self._measureContent()
-
-
-    def _measureContent(self):
-        js = ("(function(){"
-              "var g = document.querySelector('.grid');"
-              "if (!g) return 0;"
-              "return Math.ceil(g.getBoundingClientRect().bottom"
-              "                 + window.scrollY);"
-              "})()")
-        self.webView.page().runJavaScript(js, self._applyFit)
-
-
-    def _applyFit(self, gridBottom):
-        try:
-            gridBottom = int(gridBottom)
-        except (TypeError, ValueError):
-            gridBottom = 0
-        if gridBottom <= 0:
-            self.contentReady.emit()
-            return
-
-        # grid bottom + 20px body margin below it, then the webView chrome:
-        # view occupies (5, 27, w-10, h-35), i.e. 27px above it, 8px below.
-        target = gridBottom + 20 + 35 + 2
-        try:
-            mdiHeight = self.mdiParent.mdiArea.height()
-        except Exception:
-            self.contentReady.emit()
-            return
-        target = max(400, min(target, mdiHeight - 10))
-
-        if abs(target - self.height()) <= 4 or self._fitAttempts >= 3:
-            self.contentReady.emit()
-            return
-
-        self._fitAttempts += 1
-        self.resize(self.width(), target)
-        # keep the window vertically centered in the MDI area
-        self.move(self.x(), max(0, (mdiHeight - target) // 2))
-        # the layout we measured may have been for a stale window size —
-        # measure again and correct until stable
-        self._measureContent()
-
+    def __init__(self, mdiParent=None):
+        self.mdiParent = mdiParent
 
     # ------------------------------------------------------------------
     # Statistics computation
     # ------------------------------------------------------------------
 
-    def _computeStats(self, sightings, has_photos=False):
+    def _computeStats(self, sightings, filter, has_photos=False):
+        """Every figure follows the whole filter, Media Filter included: with a
+        lens filter set, the birding totals describe only the sightings that
+        have a photo taken with that lens.  The Media Filter keeps a sighting
+        when ANY of its files matches, so the media sections also test each
+        photo and recording, or a sighting's other files would be counted."""
+        db = self.mdiParent.db
+        test_photos = filter.hasPhotoFilter()
+        test_recs   = filter.hasRecordingFilter()
 
         species_set  = set()
         family_set   = set()
@@ -338,6 +190,8 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
                               "/"    not in name)
                 date = s.get("date") or ""
                 for p in photos:
+                    if test_photos and not db.TestIndividualPhoto(p, filter):
+                        continue
                     photo_count += 1
                     if is_species:
                         photo_species_set.add(name)
@@ -408,6 +262,8 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
                               "/"    not in name)
                 date = s.get("date") or ""
                 for r in recs:
+                    if test_recs and not db.TestIndividualRecording(r, filter):
+                        continue
                     rec_count += 1
                     if is_species:
                         rec_species_set.add(name)
@@ -517,7 +373,11 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
             f'</div>'
         )
 
-    def _generateHtml(self, st, has_photos=False, dark=True):
+    def _generateHtml(self, st, has_photos=False, dark=True, compact=False):
+        """The report page.  compact=True is the single-place version shown
+        in the Location report's Statistics tab: no Regions section, no
+        per-place counts (always 1 there), no notes under the columns, and a
+        fluid grid that reflows to fewer columns in a narrow window."""
         def fi(n):  return f"{int(round(n)):,}"
         def ff1(n): return f"{n:,.1f}"
         def ff2(n): return f"{n:,.2f}"
@@ -613,7 +473,9 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
             s7 = self._section("Your Photos", [
                 ("Total Photos",              fi(st["photo_count"])),
                 ("Species Photographed",      fi(st["photo_species"])),
+            ] + ([] if compact else [
                 ("Locations with Photos",     fi(st["photo_locations"])),
+            ]) + [
                 ("Checklists with Photos",    fi(st["photo_checklists"])),
                 ("Avg Rating (rated photos)", ff1(st["photo_avg_rating"])),
                 ("Rated Photos",              fi(st["photo_rated_count"])),
@@ -641,7 +503,9 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
                 s8 = self._section("Your Recordings", [
                     ("Total Recordings",            fi(st["rec_count"])),
                     ("Species Recorded",            fi(st["rec_species"])),
+                ] + ([] if compact else [
                     ("Locations with Recordings",   fi(st["rec_locations"])),
+                ]) + [
                     ("Checklists with Recordings",  fi(st["rec_checklists"])),
                     ("Avg Rating (rated)",          ff1(st["rec_avg_rating"])),
                     ("Rated Recordings",            fi(st["rec_rated_count"])),
@@ -715,6 +579,9 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
             except OSError:
                 pass
 
+        if compact:
+            s_regions = taxonomy_note = ebird_note = photo_catalog_note = ""
+
         if col3:
             col3 = col3.format(photo_catalog_note=photo_catalog_note)
 
@@ -726,7 +593,9 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
         # the height _fitToContent measures — is viewport-independent.  The
         # light (PDF) variant keeps a fluid width for the print engine.
         body_width_css = ""
-        if dark:
+        if compact:
+            grid_cols = "repeat(auto-fit, minmax(230px, 1fr))"
+        elif dark:
             try:
                 sf = float(self.mdiParent.scaleFactor)
             except (AttributeError, TypeError, ValueError):
@@ -759,6 +628,173 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats):
   {col3}
 </div>
 </body></html>"""
+
+
+class Stats(QMdiSubWindow, form_Stats.Ui_frmStats, StatsReport):
+
+    resized = Signal()
+    contentReady = Signal()   # report loaded and window sized to fit it
+
+    def __init__(self):
+        super(self.__class__, self).__init__()
+        self.setupUi(self)
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        icon = QIcon()
+        icon.addPixmap(QPixmap(":/icon_statistics_white.png"), QIcon.Normal, QIcon.Off)
+        self.setWindowIcon(icon)
+        self.mdiParent = ""
+        self.filter = code_Filter.Filter()
+        self._stats = {}
+        self.webView = None   # created lazily in FillStats to avoid starting
+                              # the QtWebEngineProcess at app startup
+        self.resized.connect(self.resizeMe)
+
+
+    def resizeEvent(self, event):
+        self.resized.emit()
+        return super(self.__class__, self).resizeEvent(event)
+
+
+    def resizeMe(self):
+        windowWidth  = self.frameGeometry().width()
+        windowHeight = self.frameGeometry().height()
+        self.scrollArea.setGeometry(5, 27, windowWidth - 10, windowHeight - 35)
+        if self.webView is not None:
+            self.webView.setGeometry(5, 27, windowWidth - 10, windowHeight - 35)
+
+
+    def scaleMe(self):
+        scaleFactor  = self.mdiParent.scaleFactor
+        has_photos   = getattr(self, "_has_photos", False)
+        windowWidth  = int((1000 if has_photos else 640) * scaleFactor)
+        # Windows renders the report taller (Segoe UI metrics), so the window
+        # is fitted to the measured content height after the page loads
+        # (_fitToContent).  Start ABOVE the real need on purpose: the fit can
+        # only shrink the window then, and the pre-fit layout never contains a
+        # scrollbar — Chromium's last hidden frame is what shows at reveal, so
+        # a scrollbar in it would briefly flash on screen before the renderer
+        # catches up.
+        windowHeight = int((830 if sys.platform == "win32" else 760) * scaleFactor)
+        # Never resize while maximized: Qt honours it but leaves the window
+        # reporting isMaximized(), so it ends up small inside an MDI that
+        # still believes it is maximized.  A maximized window is already the
+        # size it should be.
+        if self.isMaximized():
+            return
+        self.resize(windowWidth, windowHeight)
+
+
+    @code_MediaRefresh.media_report(is_content=True)   # Stats shows media counts
+    def FillStats(self, filter):
+        self.filter = filter
+        sightings = self.mdiParent.db.GetSightings(filter)
+        if not sightings:
+            return False
+
+        has_photos = self.mdiParent.db.photoDataFileOpenFlag
+        self._stats = self._computeStats(sightings, filter, has_photos)
+        had_photos = getattr(self, "_has_photos", None)
+        self._has_photos = has_photos
+
+        # Lazy-create the QWebEngineView the first time it's needed.
+        # This defers the expensive QtWebEngineProcess startup until the
+        # Stats window is actually populated, keeping app launch fast.
+        if self.webView is None:
+            # Size the window to its final dimensions BEFORE creating the view:
+            # Chromium lays the page out at the view's creation size, and while
+            # the window is hidden later resizes may never reach the renderer —
+            # a view created at the small Designer default gets a narrow,
+            # extra-tall layout that poisons _fitToContent's measurement.
+            self.scaleMe()
+            self.webView = QWebEngineView(self)
+            self.webView.setObjectName("webView")
+            self.webView.page().setBackgroundColor(QColor("#1e1f26"))
+            QWebEngineProfile.defaultProfile().settings().setAttribute(
+                QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+            windowWidth  = self.frameGeometry().width()
+            windowHeight = self.frameGeometry().height()
+            self.webView.setGeometry(5, 27, windowWidth - 10, windowHeight - 35)
+            self.webView.loadFinished.connect(self._fitToContent)
+
+        elif had_photos is not None and had_photos != has_photos:
+            # The report gains a third column the moment a media catalog
+            # appears, and loses it again when one closes — but scaleMe only
+            # runs when the view is first built, so a refresh would keep the
+            # old width and clip the media section off the right-hand edge.
+            self.scaleMe()
+            self.resizeMe()
+
+        self.setWindowTitle(filter.buildWindowTitle("Statistics", self.mdiParent.db))
+        self.webView.setHtml(self._generateHtml(self._stats, self._has_photos, dark=True))
+        return True
+
+
+    def _fitToContent(self, ok=True):
+        """Resize the window so the whole report fits without a scrollbar.
+
+        The report's rendered height varies with platform font metrics — the
+        Windows Segoe UI layout runs taller than the macOS one the 760px
+        design height was tuned for, and a fixed bump wasn't reliable either.
+        So on Windows, measure the report's actual height in the page and
+        size the window to it, capped to the MDI area.  Emits contentReady
+        when finished so a caller can reveal a hidden window only once it has
+        its final size (no visible resize jerk).
+
+        Two measurement subtleties: documentElement.scrollHeight is useless
+        here (it never reports less than the viewport, so the window could
+        only ever ratchet taller — measure the .grid element instead), and at
+        loadFinished the renderer may still be laid out at a stale window
+        size (scaleMe's resize propagates to Chromium asynchronously), so
+        measure → resize → re-measure until the height converges.
+        """
+        if not ok or sys.platform != "win32" or self.webView is None:
+            self.contentReady.emit()
+            return
+        self._fitAttempts = 0
+        self._measureContent()
+
+
+    def _measureContent(self):
+        js = ("(function(){"
+              "var g = document.querySelector('.grid');"
+              "if (!g) return 0;"
+              "return Math.ceil(g.getBoundingClientRect().bottom"
+              "                 + window.scrollY);"
+              "})()")
+        self.webView.page().runJavaScript(js, self._applyFit)
+
+
+    def _applyFit(self, gridBottom):
+        try:
+            gridBottom = int(gridBottom)
+        except (TypeError, ValueError):
+            gridBottom = 0
+        if gridBottom <= 0:
+            self.contentReady.emit()
+            return
+
+        # grid bottom + 20px body margin below it, then the webView chrome:
+        # view occupies (5, 27, w-10, h-35), i.e. 27px above it, 8px below.
+        target = gridBottom + 20 + 35 + 2
+        try:
+            mdiHeight = self.mdiParent.mdiArea.height()
+        except Exception:
+            self.contentReady.emit()
+            return
+        target = max(400, min(target, mdiHeight - 10))
+
+        if abs(target - self.height()) <= 4 or self._fitAttempts >= 3:
+            self.contentReady.emit()
+            return
+
+        self._fitAttempts += 1
+        self.resize(self.width(), target)
+        # keep the window vertically centered in the MDI area
+        self.move(self.x(), max(0, (mdiHeight - target) // 2))
+        # the layout we measured may have been for a stale window size —
+        # measure again and correct until stable
+        self._measureContent()
+
 
 
     def html(self):

@@ -154,7 +154,7 @@ class DateTotals(QMdiSubWindow, form_DateTotals.Ui_frmDateTotals):
         
         html = html + (
             "<H2>" + 
-            self.lblLocation.text() + 
+            getattr(self, "headerLine", self.lblLocation.text()) + 
             "</H2>"
             )        
 
