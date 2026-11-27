@@ -517,11 +517,11 @@ class PhotoStats(QMdiSubWindow, form_PhotoStats.Ui_frmPhotoStats):
                      f'margin-top:10px;line-height:1.4;">{note}</div>'
                      if note else "")
         return (
-            f'<div style="background:{c["sec_bg"]};border-radius:6px;padding:14px;'
-            f'margin-bottom:16px;">'
+            f'<div style="background:{c["sec_bg"]};border-radius:6px;padding:9px 12px;'
+            f'margin-bottom:12px;">'
             f'<div style="font-size:12pt;font-weight:bold;color:{c["hdr"]};'
-            f'border-bottom:1px solid {c["border"]};padding-bottom:6px;'
-            f'margin-bottom:10px;">{title}</div>'
+            f'border-bottom:1px solid {c["border"]};padding-bottom:4px;'
+            f'margin-bottom:6px;">{title}</div>'
             f'{body}{note_html}'
             f'</div>'
         )
@@ -531,8 +531,8 @@ class PhotoStats(QMdiSubWindow, form_PhotoStats.Ui_frmPhotoStats):
         c = self._palette(dark)
         rows_html = "".join(
             f'<tr>'
-            f'<td style="padding:4px 8px;color:{c["sub"]};font-size:9pt;">{lbl}</td>'
-            f'<td style="padding:4px 8px;color:{c["val"]};font-size:9pt;'
+            f'<td style="padding:2px 8px;color:{c["sub"]};font-size:9pt;line-height:1.3;">{lbl}</td>'
+            f'<td style="padding:2px 8px;color:{c["val"]};font-size:9pt;line-height:1.3;'
             f'text-align:right;font-weight:bold;">{val}</td>'
             f'</tr>'
             for lbl, val in rows
@@ -551,7 +551,7 @@ class PhotoStats(QMdiSubWindow, form_PhotoStats.Ui_frmPhotoStats):
             color = c["sub"] if (header or i > 0) else c["val"]
             weight = "bold" if (header or i == 0) else "normal"
             rule = f'border-bottom:1px solid {c["border"]};' if header else ""
-            return (f'<{tag} style="padding:4px 8px;color:{color};'
+            return (f'<{tag} style="padding:2px 8px;color:{color};line-height:1.3;'
                     f'font-size:9pt;text-align:{align};font-weight:{weight};'
                     f'{rule}">{text}</{tag}>')
 
@@ -618,7 +618,7 @@ class PhotoStats(QMdiSubWindow, form_PhotoStats.Ui_frmPhotoStats):
   .grid {{
     display: grid;
     grid-template-columns: {grid};
-    gap: 16px;
+    gap: 12px;
   }}
   .col {{ display: flex; flex-direction: column; }}
 </style>
@@ -799,11 +799,10 @@ class PhotoStats(QMdiSubWindow, form_PhotoStats.Ui_frmPhotoStats):
     def _fitToContent(self, ok=True):
         """Resize the window so the whole report fits without a scrollbar.
 
-        Unlike the main Statistics report, which measures only on Windows and
-        otherwise trusts a tuned design height, these reports measure on every
-        platform: their height swings with the data (a user with two lenses and
-        one with twelve get very different tables), so no fixed height can be
-        right for both.
+        Measured on every platform, like the main Statistics report: the
+        height swings with the data (a user with two lenses and one with
+        twelve get very different tables), so no fixed height can be right
+        for both.
         """
         if not ok or self.webView is None:
             self.contentReady.emit()

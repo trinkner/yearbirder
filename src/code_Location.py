@@ -743,7 +743,11 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
                
         scaleFactor = self.mdiParent.scaleFactor
         windowWidth =  int(800  * scaleFactor)
-        windowHeight = int(600 * scaleFactor)      
+        windowHeight = int(720 * scaleFactor)   # tall enough for the full Statistics tab
+        try:   # but never taller than the workspace on a small screen
+            windowHeight = min(windowHeight, self.mdiParent.mdiArea.height() - 20)
+        except AttributeError:
+            pass
         self.resize(windowWidth, windowHeight)
         
         fontSize = self.mdiParent.fontSize

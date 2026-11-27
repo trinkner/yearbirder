@@ -14,7 +14,7 @@ except ImportError:
     _PIEXIF_AVAILABLE = False
 
 from PySide6.QtGui import QColor, QFont, QIcon, QPixmap
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtWidgets import QApplication, QMdiSubWindow
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineSettings, QWebEngineProfile
@@ -281,29 +281,28 @@ class StatsReport:
                     except (ValueError, TypeError):
                         pass
 
-            if rec_count > 0:
-                top_rec_sp     = sorted(rec_sp_count.items(), key=lambda x: x[1], reverse=True)
-                rec_avg_rating = sum(rec_ratings) / len(rec_ratings) if rec_ratings else 0.0
+            top_rec_sp     = sorted(rec_sp_count.items(), key=lambda x: x[1], reverse=True)
+            rec_avg_rating = sum(rec_ratings) / len(rec_ratings) if rec_ratings else 0.0
 
-                rec_new_sp   = ""
-                rec_new_date = ""
-                if rec_sp_first_date:
-                    rec_new_date = max(rec_sp_first_date.values())
-                    tied = [n for n, d in rec_sp_first_date.items() if d == rec_new_date]
-                    rec_new_sp = sorted(tied)[0]
+            rec_new_sp   = ""
+            rec_new_date = ""
+            if rec_sp_first_date:
+                rec_new_date = max(rec_sp_first_date.values())
+                tied = [n for n, d in rec_sp_first_date.items() if d == rec_new_date]
+                rec_new_sp = sorted(tied)[0]
 
-                rec_stats = {
-                    "rec_count":         rec_count,
-                    "rec_species":       len(rec_species_set),
-                    "rec_locations":     len(rec_location_set),
-                    "rec_checklists":    len(rec_checklist_set),
-                    "rec_avg_rating":    rec_avg_rating,
-                    "rec_rated_count":   len(rec_ratings),
-                    "rec_unrated_count": rec_count - len(rec_ratings),
-                    "rec_top_species":   top_rec_sp[:1],
-                    "rec_new_species":   rec_new_sp,
-                    "rec_new_date":      rec_new_date,
-                }
+            rec_stats = {
+                "rec_count":         rec_count,
+                "rec_species":       len(rec_species_set),
+                "rec_locations":     len(rec_location_set),
+                "rec_checklists":    len(rec_checklist_set),
+                "rec_avg_rating":    rec_avg_rating,
+                "rec_rated_count":   len(rec_ratings),
+                "rec_unrated_count": rec_count - len(rec_ratings),
+                "rec_top_species":   top_rec_sp[:1],
+                "rec_new_species":   rec_new_sp,
+                "rec_new_date":      rec_new_date,
+            }
 
         return {
             "total_species":            len(species_set),
@@ -358,16 +357,16 @@ class StatsReport:
 
         rows_html = "".join(
             f'<tr>'
-            f'<td style="padding:4px 8px;color:{sub_text};font-size:9pt;">{lbl}</td>'
-            f'<td style="padding:4px 8px;color:{val_color};font-size:9pt;'
+            f'<td style="padding:2px 8px;color:{sub_text};font-size:9pt;line-height:1.3;">{lbl}</td>'
+            f'<td style="padding:2px 8px;color:{val_color};font-size:9pt;line-height:1.3;'
             f'text-align:right;font-weight:bold;">{val}</td>'
             f'</tr>'
             for lbl, val in rows
         )
         return (
-            f'<div style="background:{sec_bg};border-radius:6px;padding:14px;margin-bottom:16px;">'
+            f'<div style="background:{sec_bg};border-radius:6px;padding:9px 12px;margin-bottom:12px;">'
             f'<div style="font-size:12pt;font-weight:bold;color:{hdr_color};'
-            f'border-bottom:1px solid {border};padding-bottom:6px;margin-bottom:10px;">'
+            f'border-bottom:1px solid {border};padding-bottom:4px;margin-bottom:6px;">'
             f'{title}</div>'
             f'<table style="width:100%;border-collapse:collapse;">{rows_html}</table>'
             f'</div>'
@@ -454,6 +453,13 @@ class StatsReport:
             def _sp(name):
                 return name if len(name) <= 28 else name[:26] + "\u2026"
 
+            # Each media card shows whenever the catalog holds any media of
+            # that kind anywhere, even if this report's sightings have none,
+            # so every location (and every filter) gets the same cards.
+            all_sightings = self.mdiParent.db.sightingList
+            catalog_has_photos = any(x.get("photos") for x in all_sightings)
+            catalog_has_recs   = any(x.get("audio") for x in all_sightings)
+
             top = st.get("photo_top_species", [])
             top_rows = []
             if top:
@@ -470,7 +476,7 @@ class StatsReport:
                     (f"\u00a0\u00a0- {_sp(mn_name)}", fdate(mn_date)),
                 ]
 
-            s7 = self._section("Your Photos", [
+            s7 = "" if not catalog_has_photos else self._section("Your Photos", [
                 ("Total Photos",              fi(st["photo_count"])),
                 ("Species Photographed",      fi(st["photo_species"])),
             ] + ([] if compact else [
@@ -482,8 +488,7 @@ class StatsReport:
                 ("Unrated Photos",            fi(st["photo_unrated_count"])),
             ] + top_rows + mn_rows, dark)
 
-            rec_count = st.get("rec_count", 0)
-            if rec_count > 0:
+            if catalog_has_recs:
                 rec_top = st.get("rec_top_species", [])
                 rec_top_rows = []
                 if rec_top:
@@ -616,7 +621,7 @@ class StatsReport:
   .grid {{
     display: grid;
     grid-template-columns: {grid_cols};
-    gap: 16px;
+    gap: 12px;
   }}
   .col {{ display: flex; flex-direction: column; }}
 </style>
@@ -682,6 +687,11 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats, StatsReport):
         if self.isMaximized():
             return
         self.resize(windowWidth, windowHeight)
+        # scaleMe resets the height to the design value (after a font-size
+        # change, or the post-show call in CreateStats), so fit it to the
+        # loaded report again.
+        if self.webView is not None and getattr(self, "_contentLoaded", False):
+            QTimer.singleShot(0, lambda: self._fitToContent(True))
 
 
     @code_MediaRefresh.media_report(is_content=True)   # Stats shows media counts
@@ -733,10 +743,10 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats, StatsReport):
         """Resize the window so the whole report fits without a scrollbar.
 
         The report's rendered height varies with platform font metrics — the
-        Windows Segoe UI layout runs taller than the macOS one the 760px
-        design height was tuned for, and a fixed bump wasn't reliable either.
-        So on Windows, measure the report's actual height in the page and
-        size the window to it, capped to the MDI area.  Emits contentReady
+        Windows Segoe UI layout runs taller than the macOS one, and the
+        content height also changes with the media columns and the card
+        spacing, so no fixed height fits.  Measure the report's actual height
+        in the page and size the window to it, capped to the MDI area.  Emits contentReady
         when finished so a caller can reveal a hidden window only once it has
         its final size (no visible resize jerk).
 
@@ -747,9 +757,10 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats, StatsReport):
         size (scaleMe's resize propagates to Chromium asynchronously), so
         measure → resize → re-measure until the height converges.
         """
-        if not ok or sys.platform != "win32" or self.webView is None:
+        if not ok or self.webView is None:
             self.contentReady.emit()
             return
+        self._contentLoaded = True
         self._fitAttempts = 0
         self._measureContent()
 
@@ -783,14 +794,17 @@ class Stats(QMdiSubWindow, form_Stats.Ui_frmStats, StatsReport):
             return
         target = max(400, min(target, mdiHeight - 10))
 
-        if abs(target - self.height()) <= 4 or self._fitAttempts >= 3:
+        if (abs(target - self.height()) <= 4 or self._fitAttempts >= 3
+                or self.isMaximized()):
             self.contentReady.emit()
             return
 
         self._fitAttempts += 1
         self.resize(self.width(), target)
-        # keep the window vertically centered in the MDI area
-        self.move(self.x(), max(0, (mdiHeight - target) // 2))
+        # A hidden startup copy is centered in the MDI area; a visible window
+        # keeps its top edge so it doesn't jump while the user is looking.
+        if not self.isVisible():
+            self.move(self.x(), max(0, (mdiHeight - target) // 2))
         # the layout we measured may have been for a stale window size —
         # measure again and correct until stable
         self._measureContent()
