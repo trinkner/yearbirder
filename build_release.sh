@@ -41,10 +41,10 @@ warn() { echo "   --   $1"; preflight_problems=$((preflight_problems + 1)); }
 # produces nonsense like 'v"pyside6-stable" was never demoted'.
 RELEASED_TAGS=$(git ls-remote --tags origin 2>/dev/null \
                 | awk -F/ '{print $NF}' | grep -v '\^{}' \
-                | grep -E '^v[0-9]+\.[0-9]+$' || true)
+                | grep -E '^v[0-9]+(\.[0-9]+)+$' || true)
 if [ -z "$RELEASED_TAGS" ]; then
     echo "(could not reach the remote — falling back to local tags)"
-    RELEASED_TAGS=$(git tag 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+$' || true)
+    RELEASED_TAGS=$(git tag 2>/dev/null | grep -E '^v[0-9]+(\.[0-9]+)+$' || true)
 fi
 PREV_VERSION=$(echo "$RELEASED_TAGS" | sed 's/^v//' | sort -V | tail -1)
 
@@ -422,7 +422,7 @@ echo "dist/${DMG_NAME}.dmg is ready for distribution."
 echo ""
 echo "=== Step 14: Update web/download.html ==="
 DOWNLOAD_HTML="web/download.html"
-OLD_VERSION=$(grep -o 'download/v[0-9][0-9]*\.[0-9][0-9]*/Yearbirder_v' "$DOWNLOAD_HTML" | grep -o '[0-9][0-9]*\.[0-9][0-9]*' | head -1)
+OLD_VERSION=$(grep -oE 'download/v[0-9]+(\.[0-9]+)+/Yearbirder_v' "$DOWNLOAD_HTML" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
 RELEASE_MONTH_YEAR=$(echo "$VERSION_DATE" | awk '{print $1, $3}')
 if [ -z "$OLD_VERSION" ]; then
     echo "WARNING: Could not detect old version in $DOWNLOAD_HTML — skipping."

@@ -112,7 +112,10 @@ jobs:
       - name: Build MSIX package
         run: |
           $ver = "${{ steps.version.outputs.version }}"
-          $msixVer = "$ver.0.0"
+          # MSIX wants exactly four parts: 2.24 -> 2.24.0.0, 2.24.1 -> 2.24.1.0
+          $parts = @($ver.Split('.'))
+          while ($parts.Count -lt 4) { $parts += '0' }
+          $msixVer = ($parts[0..3] -join '.')
 
           # Create staging layout
           New-Item -ItemType Directory -Force -Path msix_staging\Assets    | Out-Null
