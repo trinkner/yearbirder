@@ -36,6 +36,12 @@ if sys.platform != "darwin":
             (_webengine_flags + " ").lstrip() + "--ignore-certificate-errors"
         ).strip()
 
+# Before anything can show a cursor: on macOS, replace the cursor images Qt
+# draws its wait and move cursors from, which crash macOS 26.7.3 (see
+# code_Cursors).  Qt widgets and web pages set those cursors on their own.
+import code_Cursors
+code_Cursors.installSafeCursors()
+
 import code_MainWindow
 import code_Stylesheet
 

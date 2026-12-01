@@ -655,7 +655,7 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
     # About) and string-compared in _onUpdateCheckDone.  Letters are fine.
     # Avoid SPACES though — build_release.sh interpolates this into DMG
     # filenames and the disk-image volume name (Yearbirder_v${VERSION}.dmg).
-    versionNumber = "2.24"
+    versionNumber = "2.24.1"
     versionDate = "December 1, 2026"
     taxonomyYear = ""
 
@@ -727,6 +727,11 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
         }
         self._toolbarStyle = _WhiteIconToolbarStyle(_whiteIconMap)
         self.toolBar.setStyle(self._toolbarStyle)
+
+        # No drag handle: nobody needs to drag the toolbar, and hovering the
+        # handle makes QToolBar set Qt.SizeAllCursor, which crashed macOS
+        # 26.7.3 before code_Cursors.installSafeCursors() existed.
+        self.toolBar.setMovable(False)
 
         # Remove all separators from the toolbar for uniform spacing
         for action in self.toolBar.actions():
