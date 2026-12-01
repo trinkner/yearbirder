@@ -523,7 +523,9 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
         p, s = self.photoList[i]
         dt = p.get("exifDatetime") or ""
         if len(dt) >= 16:
-            return dt[0:4] + "-" + dt[5:7] + "-" + dt[8:10] + " " + dt[11:16]
+            # keep the seconds when EXIF has them, so a burst taken within one
+            # minute still sorts in shooting order
+            return dt[0:4] + "-" + dt[5:7] + "-" + dt[8:10] + " " + dt[11:19]
         return s.get("date", "") + " " + s.get("time", "")
 
     def _sortPhotoList(self):
@@ -538,8 +540,11 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
         relative order rather than flipping them too."""
         idx = range(len(self.photoList))
         reverse = self.rdoSortDescending.isChecked()
+        # Alphabetical and Taxonomy group each species' photos together; within
+        # a species they fall in capture-time order (shared with the direction).
         if self.rdoSortSpecies.isChecked():
-            order = sorted(idx, key=lambda i: self.photoList[i][1]["commonName"],
+            order = sorted(idx, key=lambda i: (self.photoList[i][1]["commonName"],
+                                               self._captureDateTime(i)),
                            reverse=reverse)
         elif self.rdoSortDate.isChecked():
             order = sorted(idx, key=self._captureDateTime, reverse=reverse)
@@ -558,10 +563,18 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
                     return float(self.photoList[i][0]["rating"] or 0)
                 except (ValueError, TypeError):
                     return 0.0
-            order = sorted(idx, key=_rating, reverse=reverse)
+            # Within a rating: taxonomic order, then capture time, both
+            # ascending whichever way the ratings run.  Sort by those first,
+            # then stably by rating (sorted keeps ties in place even with
+            # reverse=True).
+            byTaxon = sorted(idx, key=lambda i: (float(self.photoList[i][1]["taxonomicOrder"]),
+                                                 self.photoList[i][1]["commonName"],
+                                                 self._captureDateTime(i)))
+            order = sorted(byTaxon, key=_rating, reverse=reverse)
         elif self.rdoSortTaxonomy.isChecked():
             order = sorted(idx, key=lambda i: (float(self.photoList[i][1]["taxonomicOrder"]),
-                                               self.photoList[i][1]["commonName"]),
+                                               self.photoList[i][1]["commonName"],
+                                               self._captureDateTime(i)),
                            reverse=reverse)
         else:
             order = list(idx)

@@ -627,7 +627,8 @@ class Recordings(QMdiSubWindow, form_Recordings.Ui_frmRecordings):
         idx = range(len(self.audioList))
         reverse = self.rdoSortDescending.isChecked()
         if self.rdoSortSpecies.isChecked():
-            order = sorted(idx, key=lambda i: self.audioList[i][1]["commonName"],
+            order = sorted(idx, key=lambda i: (self.audioList[i][1]["commonName"],
+                                               self._captureDateTime(i)),
                            reverse=reverse)
         elif self.rdoSortDate.isChecked():
             order = sorted(idx, key=self._captureDateTime, reverse=reverse)
@@ -644,10 +645,18 @@ class Recordings(QMdiSubWindow, form_Recordings.Ui_frmRecordings):
                     return float(self.audioList[i][0].get("rating") or 0)
                 except (ValueError, TypeError):
                     return 0.0
-            order = sorted(idx, key=_rating, reverse=reverse)
+            # Within a rating: taxonomic order, then capture time, both
+            # ascending whichever way the ratings run.  Sort by those first,
+            # then stably by rating (sorted keeps ties in place even with
+            # reverse=True).
+            byTaxon = sorted(idx, key=lambda i: (float(self.audioList[i][1]["taxonomicOrder"]),
+                                                 self.audioList[i][1]["commonName"],
+                                                 self._captureDateTime(i)))
+            order = sorted(byTaxon, key=_rating, reverse=reverse)
         elif self.rdoSortTaxonomy.isChecked():
             order = sorted(idx, key=lambda i: (float(self.audioList[i][1]["taxonomicOrder"]),
-                                               self.audioList[i][1]["commonName"]),
+                                               self.audioList[i][1]["commonName"],
+                                               self._captureDateTime(i)),
                            reverse=reverse)
         else:
             order = list(idx)
