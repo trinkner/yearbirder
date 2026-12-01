@@ -74,6 +74,8 @@ from PySide6.QtGui import (
     QPainter,
     QPixmap,
     QTextDocument,
+    QAbstractTextDocumentLayout,
+    QPalette,
     QColor
     )
     
@@ -4485,11 +4487,19 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
             if page > 0:
                 printer.newPage()
 
+            # Paint through the layout with an explicit black-text palette.
+            # drawContents() would use the application palette, whose Text
+            # role is near-white under the dark theme, washing out every run
+            # of text that carries no explicit color (print_() forces black
+            # itself, which is why the footer-less path never showed this).
             painter.save()
             painter.translate(0, -page * bodyHeight)
-            document.drawContents(
-                painter,
-                QRectF(0, page * bodyHeight, pageRect.width(), bodyHeight))
+            clip = QRectF(0, page * bodyHeight, pageRect.width(), bodyHeight)
+            painter.setClipRect(clip)
+            ctx = QAbstractTextDocumentLayout.PaintContext()
+            ctx.clip = clip
+            ctx.palette.setColor(QPalette.ColorRole.Text, QColor(Qt.GlobalColor.black))
+            document.documentLayout().draw(painter, ctx)
             painter.restore()
 
             painter.save()
