@@ -21,6 +21,13 @@ Full version history and downloads: [yearbirder.org](https://yearbirder.org)
 
 ---
 
+## What's New in v2.24
+
+- **User Interface** — added window type to window headers.
+- **Statistics follows the filters** — opened from the Reports menu, the Statistics report now follows the Sighting Filter and Media Filter. The copy shown at startup still covers all your data.
+- **Location statistics** — the Location window opens on a new Statistics tab, showing the Statistics report for that one place.
+- **Fixes** — saved PDFs print their text in black again instead of a washed-out gray.
+
 ## What's New in v2.23
 
 - **Fixes** — fixed a bug that caused crashes on macOS 26.7.3; closing a maximized window restores the earlier window layout; Rename Media lists only the media kind the Media Filter selects.

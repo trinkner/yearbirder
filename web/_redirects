@@ -33,3 +33,9 @@
 /home             /                    301
 /index            /                    301
 /privacy-policy   /privacy             301
+
+# A plain-text email's "<http://yearbirder.org/>" linkified with the closing
+# bracket included (Google Search Console found it 2026-11-27).  Both spellings,
+# since it is not certain whether Pages matches the encoded or decoded path.
+/%3E              /                    301
+/>                /                    301
