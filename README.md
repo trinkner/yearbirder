@@ -21,6 +21,10 @@ Full version history and downloads: [yearbirder.org](https://yearbirder.org)
 
 ---
 
+## What's New in v2.24.1
+
+- **Fixes** — on macOS 26.7.3, Yearbirder no longer crashes when the pointer passes over the left end of the toolbar or over certain web pages.
+
 ## What's New in v2.24
 
 - **User Interface** — added window type to window headers.

@@ -728,6 +728,11 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
         self._toolbarStyle = _WhiteIconToolbarStyle(_whiteIconMap)
         self.toolBar.setStyle(self._toolbarStyle)
 
+        # No drag handle: nobody needs to drag the toolbar, and hovering the
+        # handle makes QToolBar set Qt.SizeAllCursor, which crashed macOS
+        # 26.7.3 before code_Cursors.installSafeCursors() existed.
+        self.toolBar.setMovable(False)
+
         # Remove all separators from the toolbar for uniform spacing
         for action in self.toolBar.actions():
             if action.isSeparator():
