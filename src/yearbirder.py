@@ -50,7 +50,18 @@ from PySide6.QtWidgets import (
     )
 
 from PySide6.QtGui import QFont, QPalette, QColor, QIcon
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QTimer, Qt, QLoggingCategory
+
+# Silence Qt's macOS "Cell requested for row N is out of bounds for table with
+# 0 rows! Resizing table model." warning.  Once any accessibility client
+# (Rectangle, Dropbox, VoiceOver...) has queried the app, the Cocoa plugin
+# caches each table's and tree's rows; a table filled after that cache was made
+# (the region picker's lazy-loaded tree, any list window) is still cached as
+# empty, and the next selection change trips the warning while Qt rebuilds the
+# cache.  It is self-correcting and harmless, and the stale cache lives inside
+# Qt, so there is nothing in our code to fix.  QT_LOGGING_RULES still overrides
+# this when debugging.
+QLoggingCategory.setFilterRules("qt.accessibility.table.warning=false")
 
 
 def _force_macos_dark_appearance():

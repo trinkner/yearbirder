@@ -283,7 +283,8 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
         self.rowsLayout.setSpacing(6)
         self.verticalLayout_3.addLayout(self.rowsLayout)
         self._rowWidgets = {}
-        self._rowOrder = []   # sorted row numbers currently in rowsLayout
+        self._rowOrder = []   # sorted row keys (_rowSortKey) currently in rowsLayout
+        self._rowKeys = {}    # row -> its key in _rowOrder
 
         for _ in range(self.threadCount):
             t = threadGetPhotoData()
@@ -486,7 +487,16 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
 
         QApplication.setOverrideCursor(code_Cursors.waitCursor())
         self.photosAlreadyInDb = False
-        items.sort(key=lambda u: (u["commonName"].lower(), u["date"], u["fileName"]))
+        # Same order as _rowSortKey, so each "n of m" label counts down the
+        # group as shown: by old name, then capture time (unknown last).
+        def _capture(u):
+            r = u["raw"]
+            stamp = r.get("ExifDateTime") or ""
+            if r.get("ExifDateInvalid") or len(stamp) < 16:
+                return (1, "", "")
+            return (0, stamp, r.get("ExifSubSec") or "")
+        items.sort(key=lambda u: (u["commonName"].lower(), _capture(u),
+                                  os.path.basename(u["fileName"])))
         counts = Counter(u["commonName"] for u in items)
         seen = Counter()
 
@@ -609,12 +619,29 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
               
                                 
                                  
-    def _addRowWidget(self, row, buttonPhoto, container):
+    def _rowSortKey(self, row, photoData):
+        """Rows are shown in order of capture date and time, from the photo's
+        EXIF (to the second, then sub-second, so a burst keeps its order).
+        Photos without a usable capture time go last, in file-name order.
+        Unattached photos stay grouped by their old species name first, as
+        their "n of m" labels count within that group."""
+        stamp = photoData.get("exifDatetime") or ""
+        if photoData.get("exifDateInvalid") or len(stamp) < 16:
+            capture = (1, "", "")
+        else:
+            capture = (0, stamp, photoData.get("exifSubsec") or "")
+        group = ""
+        u = self._unattached.get(row)
+        if u is not None:
+            group = u["commonName"].lower()
+        return (group, capture, os.path.basename(photoData.get("fileName") or ""), row)
+
+    def _addRowWidget(self, row, buttonPhoto, container, photoData):
         """Wrap one photo row (thumbnail + details) in a container widget and
-        insert it into rowsLayout at its ordered position.  Worker results
-        arrive out of order, and a QVBoxLayout (unlike the old grid) has no
-        row indices of its own, so the position is found by bisecting the
-        sorted list of rows already present."""
+        insert it into rowsLayout at its ordered position (_rowSortKey).
+        Worker results arrive out of order, and a QVBoxLayout (unlike the old
+        grid) has no row indices of its own, so the position is found by
+        bisecting the sorted keys of the rows already present."""
         rowWidget = QWidget()
         # Shared media-card background (see code_Stylesheet), matching the
         # Browse views; children are transparent over it.
@@ -627,8 +654,10 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
         rowLayout.addWidget(buttonPhoto)
         rowLayout.addWidget(container, 1)   # details absorb the extra width
 
-        pos = bisect.bisect_left(self._rowOrder, row)
-        self._rowOrder.insert(pos, row)
+        key = self._rowSortKey(row, photoData)
+        pos = bisect.bisect_left(self._rowOrder, key)
+        self._rowOrder.insert(pos, key)
+        self._rowKeys[row] = key
         self.rowsLayout.insertWidget(pos, rowWidget)
         self._rowWidgets[row] = rowWidget
 
@@ -702,7 +731,7 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
 
         self._buildDetailsPanel(row, detailsLayout, photoData, isExisting=False)
         # panel complete — insert thumbnail + details as one ordered row
-        self._addRowWidget(row, buttonPhoto, container)
+        self._addRowWidget(row, buttonPhoto, container, photoData)
         self.saveNewMetaData(row)
 
         self.fillingCombos = False
@@ -862,7 +891,7 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
         # "Photographed" line can show the capture date/time.
         self._buildDetailsPanel(row, detailsLayout, photoData, isExisting=True)
         # panel complete — insert thumbnail + details as one ordered row
-        self._addRowWidget(row, buttonPhoto, container)
+        self._addRowWidget(row, buttonPhoto, container, photoData)
         self.saveNewMetaData(row)
         self._snapshotCard(row)
 
@@ -1452,7 +1481,7 @@ class ManagePhotos(QMdiSubWindow, form_ManagePhotos.Ui_frmManagePhotos):
             return
         rowWidget = self._rowWidgets.pop(row, None)
         if rowWidget is not None:
-            self._rowOrder.remove(row)
+            self._rowOrder.remove(self._rowKeys.pop(row))
             self.rowsLayout.removeWidget(rowWidget)
             rowWidget.hide()          # removeWidget leaves it parented and visible
             rowWidget.setParent(None)

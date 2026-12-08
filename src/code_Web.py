@@ -305,6 +305,24 @@ class ChoroplethBridge(QObject):
             sub.scaleMe()
 
 
+def _photoCaptureKey(photo, sighting):
+    """Sort key putting photos in the order they were taken: the EXIF capture
+    time ("YYYY:MM:DD HH:MM:SS", plus sub-seconds) when the photo has a valid
+    one, otherwise its checklist's date and start time.  Both reduce to
+    "YYYY-MM-DD HH:MM:SS" so the two kinds interleave correctly; the file name
+    breaks remaining ties."""
+    import os
+    stamp = photo.get("exifDatetime") or ""
+    if len(stamp) >= 19 and not photo.get("exifDateInvalid"):
+        when = stamp[0:10].replace(":", "-") + stamp[10:19]
+        subsec = photo.get("exifSubsec") or ""
+    else:
+        t = (sighting.get("time") or "")[:5]
+        when = "%s %s:00" % (sighting.get("date", ""), t or "00:00")
+        subsec = ""
+    return (when, subsec, os.path.basename(photo.get("fileName") or ""))
+
+
 class AnimatedPhotosBridge(QObject):
     """JS→Python bridge for the Animated Sequence Map.
 
@@ -1330,8 +1348,9 @@ td {{ border-bottom:1px solid #e8e8e8; vertical-align:middle; }}
       the <b>Cornell Lab of Ornithology</b> and is used with attribution.
       Yearbirder is not affiliated with or endorsed by eBird or the Cornell Lab.</li>
   <li><b>Conservation status</b> is the IUCN Red List category from
-      <b>BirdLife International</b> (2026), IUCN Red List for birds, downloaded from the
-      <a href="https://datazone.birdlife.org" style="color: #7aadff;">BirdLife DataZone</a>
+      <b>BirdLife International</b> (2026), BirdLife International digital checklist of the
+      birds of the world, Version 11, from the
+      <a href="https://datazone.birdlife.org/about-our-science/taxonomy" style="color: #7aadff;">BirdLife DataZone</a>
       and used with BirdLife's permission. BirdLife International is the Red List
       authority for birds. Yearbirder bundles only each species' scientific name,
       Red List category and species number; species BirdLife does not recognize
@@ -3592,11 +3611,12 @@ document.addEventListener("DOMContentLoaded", function() {{
         # ── Collect geolocated photos sorted chronologically ─────────────
         photoSightings = self.mdiParent.db.GetSightingsWithPhotos(filter)
 
-        entries  = []   # [photo_dict, sighting_dict] for Enlargement
-        photos   = []   # map data dicts
-
-        for s in sorted(photoSightings,
-                        key=lambda x: (x.get("date", ""), x.get("time", ""))):
+        # Gather first, then order by each photo's own capture time (EXIF,
+        # to the second, then sub-second so a burst keeps its order).  A photo
+        # without a usable capture time falls back to its checklist's date
+        # and start time, which places it close to where it belongs.
+        found = []      # (sortKey, photo_dict, sighting_dict, lat, lon)
+        for s in photoSightings:
             try:
                 lat = float(s["latitude"])
                 lon = float(s["longitude"])
@@ -3611,18 +3631,24 @@ document.addEventListener("DOMContentLoaded", function() {{
                 file_path = p.get("fileName", "")
                 if not file_path:
                     continue
+                found.append((_photoCaptureKey(p, s), p, s, lat, lon))
 
-                idx = len(entries)
-                entries.append([p, s])
-                photos.append({
-                    "idx":      idx,
-                    "lat":      lat,
-                    "lon":      lon,
-                    "img":      Path(file_path).as_uri(),
-                    "species":  s.get("commonName", ""),
-                    "date":     s.get("date", ""),
-                    "location": s.get("location", ""),
-                })
+        found.sort(key=lambda f: f[0])
+
+        entries  = []   # [photo_dict, sighting_dict] for Enlargement
+        photos   = []   # map data dicts
+        for _key, p, s, lat, lon in found:
+            idx = len(entries)
+            entries.append([p, s])
+            photos.append({
+                "idx":      idx,
+                "lat":      lat,
+                "lon":      lon,
+                "img":      Path(p["fileName"]).as_uri(),
+                "species":  s.get("commonName", ""),
+                "date":     s.get("date", ""),
+                "location": s.get("location", ""),
+            })
 
         if not photos:
             return False
