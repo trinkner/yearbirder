@@ -9,6 +9,7 @@ import code_MediaRefresh
 from shiboken6 import isValid
 import code_Filter
 import code_Find
+import code_PdfName
 import code_Explorer
 import code_Lists
 import code_Individual
@@ -4416,12 +4417,23 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
                 if reply != QMessageBox.StandardButton.Yes:
                     return
 
-            filename = QFileDialog.getSaveFileName(self, "Save PDF File", "", "PDF Files (*.pdf)")
+            suggested = self.pdfSuggestedName(activeWindow)
+            folder = self.db.pdfFolder
+            if folder and os.path.isdir(folder):
+                suggested = os.path.join(folder, suggested)
+            filename = QFileDialog.getSaveFileName(self, "Save PDF File", suggested, "PDF Files (*.pdf)")
             
             if filename[0] != "":
-                
-                # set output file name
+
+                # Remember the folder, so the next PDF is offered there too.
+                folder = os.path.dirname(filename[0])
+                if folder != self.db.pdfFolder:
+                    self.db.pdfFolder = folder
+                    self.db.writePreferences()
+
+                # set output file name and the PDF's own title
                 printer.setOutputFileName(filename[0])
+                printer.setDocName(os.path.splitext(os.path.basename(filename[0]))[0])
             
                 # get html content from child window
                 html = activeWindow.html()
@@ -4446,6 +4458,19 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
                 "Saving as PDF is not available for this window.",
                 QMessageBox.StandardButton.Ok,
             )
+
+
+    def pdfSuggestedName(self, window):
+        """The file name Save as PDF suggests for a child window (see
+        code_PdfName for the recipe).  The Location report's title is a fixed
+        "Location Report", so it passes its place explicitly."""
+        flt = getattr(window, "filter", None)
+        if not isinstance(flt, code_Filter.Filter):
+            flt = None
+        if window.objectName() == "frmLocation":
+            return code_PdfName.suggestedName(
+                "Location", place=getattr(window, "location", "") or "")
+        return code_PdfName.suggestedName(window.windowTitle(), flt, self.db)
 
 
     def pdfFooterText(self):
@@ -6658,6 +6683,10 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
 
             # create a QPrinter object for the printer the user later selects
             printer = QPrinter()
+
+            # The document name is what macOS's Print > Save as PDF offers as
+            # the file name, so it matches the one Save as PDF suggests.
+            printer.setDocName(os.path.splitext(self.pdfSuggestedName(activeWindow))[0])
         
             # get html content from child window
             html = activeWindow.html()
