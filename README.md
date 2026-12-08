@@ -21,6 +21,12 @@ Full version history and downloads: [yearbirder.org](https://yearbirder.org)
 
 ---
 
+## What's New in v2.25
+
+- **Conservation status** — updated to the 2026 IUCN Red List from BirdLife International's Version 11 checklist; about 100 more species now show a status.
+- **PDF file names** — Save as PDF suggests a file name built from the report type, place, species and date, and opens in the folder you last saved to.
+- **Photos in shooting order** — Manage Photos and the Animated Sequence Map show photos in the order they were taken, rather than just the order of their associated checklists.
+
 ## What's New in v2.24.1
 
 - **Fixes** — on macOS 26.7.3, Yearbirder no longer crashes when the pointer passes over the left end of the toolbar or over certain web pages.
@@ -337,7 +343,7 @@ Yearbirder is free, open-source software licensed under the [GNU General Public 
 
 Some data files in `src/` are not Yearbirder's own work and are **not** covered by the GPL. Each keeps its own terms:
 
-- **`src/RedList_data.csv`** holds IUCN Red List categories from BirdLife International (2026), *IUCN Red List for birds*, downloaded from the [BirdLife DataZone](https://datazone.birdlife.org) and redistributed with BirdLife's written permission (October 2026). It is **not** openly licensed: permission covers its use in Yearbirder only, so do not reuse it elsewhere without asking BirdLife. It keeps three fields per species (eBird species code, Red List category, BirdLife SIS ID), made by `build_redlist_data.py`, which matches eBird species to BirdLife's using the species-code-to-DataZone links in *AviList: The Global Avian Checklist*, v2026, © 2026 by the AviList Core Team ([doi.org/10.2173/avilist.v2026](https://doi.org/10.2173/avilist.v2026)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **`src/RedList_data.csv`** holds 2026 IUCN Red List categories from BirdLife International (2026), *BirdLife International digital checklist of the birds of the world*, Version 11, downloaded from the [BirdLife DataZone](https://datazone.birdlife.org/about-our-science/taxonomy) and redistributed with BirdLife's written permission (October 2026). It is **not** openly licensed: permission covers its use in Yearbirder only, so do not reuse it elsewhere without asking BirdLife. It keeps three fields per species (eBird species code, Red List category, BirdLife SIS ID), made by `build_redlist_data.py`, which matches eBird species to BirdLife's by scientific name and by species-code-to-SIS-ID links first taken from *AviList: The Global Avian Checklist*, v2026, © 2026 by the AviList Core Team ([doi.org/10.2173/avilist.v2026](https://doi.org/10.2173/avilist.v2026)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **`src/eBird_Taxonomy_*.csv`** is the eBird taxonomy, built from the eBird API by `build_taxonomy.py`. eBird data is provided by the Cornell Lab of Ornithology; see the [eBird Terms of Use](https://www.birds.cornell.edu/home/ebird-api-terms-of-use/).
 - **`src/eBird_BBLCodes.csv`** holds the four-letter alpha codes published by [The Institute for Bird Populations](https://www.birdpop.org/pages/birdSpeciesCodes.php), matched to eBird's names by `build_bbl_codes.py`.
 
