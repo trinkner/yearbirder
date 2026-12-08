@@ -656,7 +656,7 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
     # About) and string-compared in _onUpdateCheckDone.  Letters are fine.
     # Avoid SPACES though — build_release.sh interpolates this into DMG
     # filenames and the disk-image volume name (Yearbirder_v${VERSION}.dmg).
-    versionNumber = "2.25"
+    versionNumber = "2.26-dev"
     versionDate = "December 8, 2026"
     taxonomyYear = ""
 
