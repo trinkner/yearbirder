@@ -995,6 +995,14 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
         self.cboFamilies.currentIndexChanged.connect(self.ComboFamiliesChanged)
         self.cboSpecies.currentIndexChanged.connect(self.ComboSpeciesChanged)
         self.txtCommonNameSearch.textChanged.connect(self.textCommonNameSearchChanged)
+        # Name Search narrows the Species combo; rebuild it once typing pauses
+        # so the list never lags the text (e.g. still "blue" after clearing).
+        self._nameSearchSpeciesTimer = QTimer(self)
+        self._nameSearchSpeciesTimer.setSingleShot(True)
+        self._nameSearchSpeciesTimer.setInterval(250)
+        self._nameSearchSpeciesTimer.timeout.connect(self._refillSpeciesComboForNameSearch)
+        # Leaving the field (e.g. clicking the Species combo) skips the wait.
+        self.txtCommonNameSearch.editingFinished.connect(self._flushNameSearchSpeciesRefill)
         self.cboConservationStatus.currentIndexChanged.connect(self.ComboConservationStatusChanged)
         self.cboDateOptions.currentIndexChanged.connect(self.ComboDateOptionsChanged)
         self.cboYear.currentIndexChanged.connect(self.ComboYearChanged)
@@ -7144,8 +7152,49 @@ class MainWindow(QMainWindow, form_MDIMain.Ui_MainWindow):
             self.txtCommonNameSearch.setStyleSheet(f"QLineEdit {{ color: {code_Stylesheet.CHART_PRIMARY}; }}")
         else:
             self.txtCommonNameSearch.setStyleSheet("")
-            
-        
+        self._nameSearchSpeciesTimer.start()
+
+
+    def _flushNameSearchSpeciesRefill(self):
+        if self._nameSearchSpeciesTimer.isActive():
+            self._nameSearchSpeciesTimer.stop()
+            self._refillSpeciesComboForNameSearch()
+
+
+    def _refillSpeciesComboForNameSearch(self):
+        """Rebuild the Species combo from the current filter (location, date,
+        order, family, Name Search...), keeping the selected species if it is
+        still in the list.  Without this the combo kept whatever Name Search
+        text was in effect at the last location/order/family cascade."""
+        if MainWindow.db.eBirdFileOpenFlag is not True:
+            return
+        if self.fillingLocationComboBoxesFlag is not False:
+            return
+        f = self.GetFilter()
+        if f is None:
+            return
+        f.setSpeciesName("")
+        f.setSpeciesList([])
+        seen_species = {s["commonName"] for s in MainWindow.db.GetSightings(f)}
+        filtered_species = sorted(sp for sp in MainWindow.db.speciesDict.keys() if sp in seen_species)
+
+        current = self.cboSpecies.currentText()
+        self.fillingLocationComboBoxesFlag = True
+        try:
+            self.cboSpecies.clear()
+            self.cboSpecies.addItem("All Species")
+            self.cboSpecies.insertSeparator(1)
+            self.cboSpecies.addItems(filtered_species)
+            index = self.cboSpecies.findText(current) if current in filtered_species else -1
+            if index >= 0:
+                self.cboSpecies.setCurrentIndex(index)
+            else:
+                self.cboSpecies.setCurrentIndex(0)
+                self.unhighlightFilterElement(self.cboSpecies)
+        finally:
+            self.fillingLocationComboBoxesFlag = False
+
+
     def ComboConservationStatusChanged(self):
 
         if self.cboConservationStatus.currentIndex() == 0:
