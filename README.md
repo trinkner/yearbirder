@@ -279,11 +279,12 @@ Both are also linked from [yearbirder.org](https://yearbirder.org).
 Only needed if you run Yearbirder from source — the macOS and Windows downloads
 above are self-contained and need no Python installation.
 
-- Python 3.10 or later (download from [python.org](https://www.python.org/downloads/))
+- Python 3.12 or later (download from [python.org](https://www.python.org/downloads/))
+- macOS 14.4 or later, or Windows 10/11
 - [PySide6](https://pypi.org/project/PySide6/) — Qt 6 bindings (LGPL); supplies the UI, the embedded maps (Qt WebEngine), and audio playback (Qt Multimedia)
 - [folium](https://pypi.org/project/folium/) — interactive maps
 - [matplotlib](https://pypi.org/project/matplotlib/) — charts
-- [numpy](https://pypi.org/project/numpy/) — chart and spectrogram maths
+- [numpy](https://pypi.org/project/numpy/) — chart and spectrogram math
 - [natsort](https://pypi.org/project/natsort/) — natural sort ordering
 - [piexif](https://pypi.org/project/piexif/) — reads and writes photo EXIF data
 - [soundfile](https://pypi.org/project/soundfile/) — decodes WAV recordings
@@ -298,8 +299,12 @@ loss of function:
 After installing Python, install the dependencies with:
 
 ```
-pip install pyside6 folium matplotlib numpy natsort piexif soundfile soxr mutagen certifi
+pip install -r requirements.txt
 ```
+
+`requirements.txt` pins every library to the exact version the released apps
+are built with. On macOS, `./make_venv.sh` creates a ready-to-use environment
+from it in `venv/` (or `./make_venv.sh venv-new` to build one alongside).
 
 Yearbirder is built and tested against Python 3.12 (the Windows installer) and
 3.14 (the macOS app).

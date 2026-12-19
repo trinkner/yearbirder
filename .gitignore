@@ -8,6 +8,7 @@ __pycache__/
 
 # Virtual environment
 venv/
+venv-*/
 
 # PyInstaller build artifacts
 build/

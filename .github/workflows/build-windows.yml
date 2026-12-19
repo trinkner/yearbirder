@@ -18,9 +18,14 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Exact versions from requirements.txt, the same file the macOS build
+      # uses, so both installers ship identical libraries.  (This list used
+      # to be unpinned, and it omitted mutagen, so Windows builds silently
+      # lacked ID3 date reading for WAV recordings.)
       - name: Install dependencies
         run: |
-          pip install pyinstaller pyside6 piexif folium matplotlib numpy natsort requests pillow soundfile soxr
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
 
       - name: Convert PNG icon to ICO
         run: |

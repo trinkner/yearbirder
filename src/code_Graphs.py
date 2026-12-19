@@ -2295,8 +2295,9 @@ class Graphs(QMdiSubWindow, form_Graphs.Ui_frmGraphs):
                 'yearbirder_rating',
                 [PHOTO_PRIMARY, '#f0944e', '#d4487e', '#7d1750'])
             # Combinations with nothing rated get the neutral no-data grey
-            # rather than a colour that would imply a rating.
-            cmap.set_bad(color=_GREY_COLOR)
+            # rather than a colour that would imply a rating.  (with_extremes
+            # returns a copy; in-place set_bad is deprecated in matplotlib 3.11.)
+            cmap = cmap.with_extremes(bad=_GREY_COLOR)
             norm = Normalize(vmin=1.0, vmax=5.0)
             colors = np.ma.masked_invalid(
                 [a if a is not None else np.nan for a in avgs])
@@ -2633,7 +2634,7 @@ class Graphs(QMdiSubWindow, form_Graphs.Ui_frmGraphs):
         # Custom colormap: near-black for low counts → app blue for high counts
         cmap = LinearSegmentedColormap.from_list(
             'yearbirder_heat', ['#a0c4ff', self._bar_color, '#1e4a8a', '#1a2a45'])
-        cmap.set_bad(color=_GRID_COLOR)   # no-data cells
+        cmap = cmap.with_extremes(bad=_GRID_COLOR)   # no-data cells
 
         masked = np.ma.masked_where(grid == 0, grid)
         im = ax.imshow(masked, cmap=cmap, aspect='auto',

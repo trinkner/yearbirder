@@ -100,6 +100,8 @@ app = BUNDLE(
         # here makes macOS enforce what the page promises: an older system
         # refuses with a clear message instead of failing in some obscure way
         # later.  Raise BOTH this and the page together if the floor ever moves.
-        "LSMinimumSystemVersion": "13.0",
+        # Raised 13.0 -> 14.4 in v2.26 for PySide6 6.12 (Qt 6.12 supports
+        # macOS 14.4 and later).
+        "LSMinimumSystemVersion": "14.4",
     },
 )
