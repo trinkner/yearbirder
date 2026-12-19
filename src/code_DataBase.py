@@ -528,15 +528,17 @@ IUCN_CATEGORIES = {
 # PEW are shown as CR).  The IUCN's own colors, except NT and VU: the IUCN's
 # yellow-green (#CCE226) and yellow (#F9E814) are too alike to tell apart at
 # pill size, so NT leans green (lime) and VU leans orange (amber), keeping
-# the scale's green-to-red order.
+# the scale's green-to-red order.  LC is a purer green than the IUCN's and NT
+# a yellower lime (hues ~127 and ~71) so the two commonest pills differ
+# clearly; NT stays well short of VU's saturated amber (hue ~45).
 IUCN_COLORS = {
     "EX": "#000000",
     "EW": "#542344",
     "CR": "#D81E05",
     "EN": "#FC7F3F",
     "VU": "#FFC20E",
-    "NT": "#A6D140",
-    "LC": "#60C659",
+    "NT": "#B8D33A",
+    "LC": "#40C850",
     "DD": "#D1D1C6",
     "NA": "#A0A0A0",
 }
