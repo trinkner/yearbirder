@@ -306,8 +306,7 @@ pip install -r requirements.txt
 are built with. On macOS, `./make_venv.sh` creates a ready-to-use environment
 from it in `venv/` (or `./make_venv.sh venv-new` to build one alongside).
 
-Yearbirder is built and tested against Python 3.12 (the Windows installer) and
-3.14 (the macOS app).
+Both the macOS app and the Windows installer are built with Python 3.14.
 
 ---
 

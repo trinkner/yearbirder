@@ -13,10 +13,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4.2.2
 
-      - name: Set up Python 3.12
+      # Same Python minor version as the macOS build (python.org 3.14), so both
+      # installers carry the same interpreter.  Was 3.12 until v2.26: set when
+      # this workflow was added (2026-04-11) and never moved when the Mac
+      # switched to 3.14 on 2026-04-29.
+      - name: Set up Python 3.14
         uses: actions/setup-python@v5.6.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       # Exact versions from requirements.txt, the same file the macOS build
       # uses, so both installers ship identical libraries.  (This list used

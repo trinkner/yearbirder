@@ -10,7 +10,7 @@
 # Yearbirder only uses indirectly, so no build ever picks up an untested
 # release on its own.  Python 3.12 or later (numpy 2.5 requires it).
 #
-# Last full refresh: 2026-12-18 (Python 3.14 on macOS, 3.12 on Windows).
+# Last full refresh: 2026-12-18 (Python 3.14 on both macOS and Windows).
 
 # --- Used directly by Yearbirder --------------------------------------------
 PySide6==6.12.1                 # UI, web views (Qt WebEngine), audio; needs macOS 14.4+
