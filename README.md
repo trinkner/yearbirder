@@ -21,6 +21,11 @@ Full version history and downloads: [yearbirder.org](https://yearbirder.org)
 
 ---
 
+## What's New in v2.26
+
+- **Dependencies** — updated dependency software packages to December 2026 releases for security and bug fixes; macOS 14.4 or later is now required.
+- **Fixes** — on macOS, the first launch of Yearbirder no longer shows a “Data Access Blocked” notification. A third-party component Yearbirder uses to display web pages looked in Google Chrome’s folders for a feature Chrome uses to play copy-protected video; macOS blocked it, so no Chrome data was read. Yearbirder doesn’t need that feature, and the search is now turned off.
+
 ## What's New in v2.25
 
 - **Conservation status** — updated to the 2026 IUCN Red List from BirdLife International's Version 11 checklist; about 100 more species now show a status.
