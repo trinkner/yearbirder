@@ -36,6 +36,17 @@ if sys.platform != "darwin":
             (_webengine_flags + " ").lstrip() + "--ignore-certificate-errors"
         ).strip()
 
+# On macOS, QtWebEngine searches Google Chrome's data folders for the Widevine
+# DRM plugin when the first web view starts.  macOS 15+ blocks that as access
+# to another app's data and shows a "Data Access Blocked" notification on first
+# launch.  Yearbirder plays no DRM video, so point the search at nothing.
+if sys.platform == "darwin":
+    _webengine_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
+    if "--widevine-path" not in _webengine_flags:
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
+            _webengine_flags + " --widevine-path=/nonexistent"
+        ).strip()
+
 # Before anything can show a cursor: on macOS, replace the cursor images Qt
 # draws its wait and move cursors from, which crash macOS 26.7.3 (see
 # code_Cursors).  Qt widgets and web pages set those cursors on their own.
