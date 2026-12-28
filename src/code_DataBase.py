@@ -125,6 +125,13 @@ def baseSpeciesName(name):
     return name
 
 
+def isFullSpecies(name):
+    """True unless name is a slash ("Alder/Willow Flycatcher"), spuh ("gull
+    sp.") or hybrid ("Mallard x American Black Duck") entry.  The rule every
+    species total applies (Date Totals, Location Totals, Compare ...)."""
+    return "/" not in name and "sp." not in name and " x " not in name
+
+
 def fullSpeciesName(sighting):
     """A sighting's full eBird name, subspecies group included when it has one
     ("Red Crossbill (Douglas-fir or type 4)"); otherwise its common name.

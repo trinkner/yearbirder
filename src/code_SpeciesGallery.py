@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 import form_SpeciesGallery
 import code_MediaRefresh
+import code_DataBase
 
 # Thumbnail dimensions for gallery cells
 THUMB_W = 200
@@ -277,11 +278,18 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
             for entry in sorted(best.values(), key=lambda x: (x[3], x[2]["commonName"]))
         ]
 
-        speciesCount = len(self._galleryItems)
+        # Count full species the way every species total does (Date Totals
+        # etc.); slash, spuh and hybrid tiles still show, but are reported
+        # separately so the two windows agree.
+        speciesCount = sum(1 for name in best if code_DataBase.isFullSpecies(name))
+        otherCount   = len(best) - speciesCount
         self.mdiParent.SetChildDetailsLabels(self, filter)
         self.styleHeader(self.mdiParent.fontSize)
         self._layoutHeader()   # a refresh at the same size gets no resizeEvent
-        self.lblCount.setText(f"{speciesCount:,} species with photos")
+        countText = f"{speciesCount:,} species with photos"
+        if otherCount:
+            countText += f", plus {otherCount:,} other {'taxon' if otherCount == 1 else 'taxa'}"
+        self.lblCount.setText(countText)
         self.setWindowTitle(
             filter.buildWindowTitle("Species Gallery", db, count=speciesCount, countUnit="Species"))
 
