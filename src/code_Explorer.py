@@ -19,7 +19,7 @@ import code_DataBase
 import code_Stylesheet
 import code_Web
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread
 from PySide6.QtGui import QCursor, QFont
 from PySide6.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel,
@@ -32,23 +32,32 @@ from PySide6.QtWidgets import (
 
 class _RegionFetch(QThread):
     """Fetches /v2/ref/region/list/{regionType}/{parentCode} in a background
-    thread.  Emits (ok, regions): ok is False only on a network/API failure, so
-    callers can tell "no subregions" ([] with ok=True) from "check your key"."""
-    done = Signal(bool, list)
+    thread and stores (ok, regions): ok is False only on a network/API failure,
+    so callers can tell "no subregions" ([] with ok=True) from "check your key".
+
+    Start it only through _start_fetch.  run() emits nothing of its own: the
+    result is read on the GUI thread after the thread has finished, so no
+    Python object crosses threads inside a signal.  Passing the region list
+    through a Signal(bool, list) made PySide convert it on this thread while
+    the GUI thread delivered the queued call — v2.26 (PySide6 6.12) crashed
+    there in QApplication::notify on a destroyed receiver."""
 
     def __init__(self, path, api_key):
         super().__init__()
         self._path    = path
         self._api_key = api_key
+        self.ok       = False
+        self.regions  = []
 
     def run(self):
         url = "https://api.ebird.org" + self._path
         req = urllib.request.Request(url, headers={"X-eBirdApiToken": self._api_key})
         try:
             with urllib.request.urlopen(req, timeout=20, context=_SSL_CTX) as resp:
-                self.done.emit(True, json.loads(resp.read().decode("utf-8")))
+                self.regions = json.loads(resp.read().decode("utf-8"))
+                self.ok = True
         except Exception:
-            self.done.emit(False, [])
+            self.ok, self.regions = False, []
 
 
 # ── Subnational-1 CSV loader (cached at module level) ─────────────────────────
@@ -105,12 +114,32 @@ _LAST_BACK_DAYS = None
 # Strong refs to in-flight fetch threads.  Owner objects (dialog/window) can be
 # garbage-collected while a request is outstanding — e.g. the picker is closed
 # mid-fetch — and without a surviving reference the QThread's C++ object is
-# destroyed while its thread runs, which aborts the process.
+# destroyed while its thread runs, which aborts the process.  This set is the
+# thread's ONLY owner: no deleteLater, whose second, Qt-side ownership could
+# destroy the object while its queued events were still in flight.
 _ACTIVE_FETCHES = set()
 
-def _track_fetch(thread):
+def _start_fetch(path, api_key, callback):
+    """Fetch an eBird region list in the background and call
+    callback(ok, regions) on the GUI thread when it lands."""
+    thread = _RegionFetch(path, api_key)
+
+    def _landed():
+        thread.wait()                  # the OS thread has fully exited
+        ok, regions = thread.ok, thread.regions
+        try:
+            callback(ok, regions)
+        finally:
+            # Break the thread -> connection -> _landed -> thread cycle so the
+            # set's reference really is the last one; otherwise the garbage
+            # collector would free the QThread later, on whatever thread it
+            # happened to run.
+            thread.finished.disconnect(_landed)
+            _ACTIVE_FETCHES.discard(thread)   # last ref: Python deletes it now
+
     _ACTIVE_FETCHES.add(thread)
-    thread.finished.connect(lambda t=thread: _ACTIVE_FETCHES.discard(t))
+    thread.finished.connect(_landed, Qt.ConnectionType.QueuedConnection)
+    thread.start()
 
 
 def _country_sort_key(name):
@@ -214,11 +243,8 @@ class RegionTreeDialog(QDialog):
             self._fill_countries()
             return
         self._make_placeholder(self.tree.invisibleRootItem(), "Loading countries…")
-        thread = _RegionFetch("/v2/ref/region/list/country/world", self._api_key)
-        thread.done.connect(self._on_countries_fetched)
-        thread.finished.connect(thread.deleteLater)
-        _track_fetch(thread)
-        thread.start()
+        _start_fetch("/v2/ref/region/list/country/world", self._api_key,
+                     self._on_countries_fetched)
 
     def _on_countries_fetched(self, ok, regions):
         if self._closed:
@@ -265,15 +291,11 @@ class RegionTreeDialog(QDialog):
             self._fetching.add(item)
             item.takeChildren()
             self._make_placeholder(item, "Loading counties…")
-            thread = _RegionFetch(
+            _start_fetch(
                 f"/v2/ref/region/list/subnational2/{data['code']}",
                 self._api_key,
+                lambda ok, regions, it=item: self._on_counties_fetched(it, ok, regions),
             )
-            thread.done.connect(
-                lambda ok, regions, it=item: self._on_counties_fetched(it, ok, regions))
-            thread.finished.connect(thread.deleteLater)
-            _track_fetch(thread)
-            thread.start()
 
     def _on_counties_fetched(self, item, ok, regions):
         if self._closed:
@@ -578,11 +600,8 @@ class Explorer(QMdiSubWindow):
 
         if _COUNTRY_DATA is not None:
             return
-        thread = _RegionFetch("/v2/ref/region/list/country/world", self._api_key)
-        thread.done.connect(_store_countries)
-        thread.finished.connect(thread.deleteLater)
-        _track_fetch(thread)
-        thread.start()
+        _start_fetch("/v2/ref/region/list/country/world", self._api_key,
+                     _store_countries)
 
     def scaleMe(self):
         sf = self.mdiParent.scaleFactor
