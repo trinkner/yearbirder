@@ -5230,10 +5230,43 @@ applySort();
             # whose eBird code drops the hyphen; otherwise to its state.
             if state_code.endswith("-"):
                 return state_code[:-1], db.GetCountryName(state_code[:-1])
-            # Non-US: fall back to state
+            # Non-US county: countyCodeDict holds only US FIPS codes, so ask
+            # eBird for the state's counties and match by name (Hampshire ->
+            # GB-ENG-HAM).  Fall back to the state only if that fails.
+            if county_raw:
+                code, name = self._lookupSubnational2(state_code, county_raw)
+                if code:
+                    return code, name
             return state_code, db.GetStateName(state_code)
 
         return None, None
+
+    # eBird subnational2 lists by state code, shared by every window for the
+    # session: county boundaries do not change while the app runs.
+    _subnational2Cache = {}
+
+    def _lookupSubnational2(self, state_code, county_name):
+        """Return (code, name) of the eBird county named county_name in
+        state_code, or ("", "") if eBird has no match or cannot be reached."""
+        regions = Web._subnational2Cache.get(state_code)
+        if regions is None:
+            import urllib.request
+            api_key = self.mdiParent.db.ebirdApiKey.strip()
+            if not api_key:
+                return "", ""
+            url = f"https://api.ebird.org/v2/ref/region/list/subnational2/{state_code}"
+            req = urllib.request.Request(url, headers={"X-eBirdApiToken": api_key})
+            try:
+                with urllib.request.urlopen(req, timeout=20, context=_SSL_CTX) as resp:
+                    regions = json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                return "", ""      # not cached, so a later call retries
+            Web._subnational2Cache[state_code] = regions
+        target = county_name.strip().lower()
+        for r in regions:
+            if r.get("name", "").strip().lower() == target:
+                return r.get("code", ""), r.get("name", "")
+        return "", ""
 
 
     def _showRegionalTaxonomyError(self, message):
@@ -8357,26 +8390,6 @@ function openChecklist(subId) {{
                 QMessageBox.StandardButton.Ok,
             )
             return False
-
-        # _getEBirdRegionCode falls back to state level for non-US counties because
-        # countyCodeDict is US-only.  If the filter explicitly targets a county but we
-        # only got a state code, look up the eBird subnational2 code via the API.
-        if region_id.count("-") == 1 and filter.getLocationType() == "County":
-            county_name = filter.getLocationName().split(" (")[0].strip()
-            try:
-                _url = f"https://api.ebird.org/v2/ref/region/list/subnational2/{region_id}"
-                _req = urllib.request.Request(
-                    _url, headers={"X-eBirdApiToken": api_key}
-                )
-                with urllib.request.urlopen(_req, timeout=20, context=_SSL_CTX) as _resp:
-                    _counties = _json.loads(_resp.read().decode("utf-8"))
-                for _c in _counties:
-                    if _c.get("name", "").strip().lower() == county_name.lower():
-                        region_id    = _c["code"]
-                        region_label = _c["name"]
-                        break
-            except Exception:
-                pass
 
         # Refuse a whole country before asking eBird for anything.  A country
         # map is both unusable and rude: the United States returns 158,000
