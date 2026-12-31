@@ -372,11 +372,18 @@ class StatsReport:
             f'</div>'
         )
 
-    def _generateHtml(self, st, has_photos=False, dark=True, compact=False):
+    def _generateHtml(self, st, has_photos=False, dark=True, compact=False,
+                      fluid=None):
         """The report page.  compact=True is the single-place version shown
         in the Location report's Statistics tab: no Regions section, no
-        per-place counts (always 1 there), no notes under the columns, and a
-        fluid grid that reflows to fewer columns in a narrow window."""
+        per-place counts (always 1 there), no notes under the columns.
+
+        fluid=True gives a grid that reflows to fewer columns in a narrow
+        window, for a report embedded in a resizable tab; it defaults to
+        compact.  The Trip Report's tab is fluid but not compact: a trip
+        spans many places, so it keeps Regions and the per-place counts."""
+        if fluid is None:
+            fluid = compact
         def fi(n):  return f"{int(round(n)):,}"
         def ff1(n): return f"{n:,.1f}"
         def ff2(n): return f"{n:,.2f}"
@@ -598,7 +605,7 @@ class StatsReport:
         # the height _fitToContent measures — is viewport-independent.  The
         # light (PDF) variant keeps a fluid width for the print engine.
         body_width_css = ""
-        if compact:
+        if fluid:
             grid_cols = "repeat(auto-fit, minmax(230px, 1fr))"
         elif dark:
             try:

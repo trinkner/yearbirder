@@ -10,6 +10,7 @@ import code_Lists
 import code_Individual
 import code_Stylesheet
 import code_Stats
+import code_FilterMenu
 from collections import defaultdict
 from html import escape as html_escape
 
@@ -90,8 +91,8 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         self.webMap.setObjectName("webMap")
         self.horizontalLayout_2.addWidget(self.webMap)  
 
-        # Statistics tab, leftmost and shown first: the Statistics report for
-        # this one place (filled in FillStatistics).
+        # Statistics tab, rightmost: the Statistics report for this one place
+        # (filled in FillStatistics).  The window opens on the Species tab.
         self.tabStatistics = QWidget()
         self.tabStatistics.setObjectName("tabStatistics")
         statsLayout = QHBoxLayout(self.tabStatistics)
@@ -101,48 +102,52 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
         # dark from the first frame, so the tab never flashes white
         self.webStats.page().setBackgroundColor(QColor("#1e1f26"))
         statsLayout.addWidget(self.webStats)
-        self.tabLocation.insertTab(0, self.tabStatistics, "Statistics")
-        self.tabLocation.setCurrentIndex(0)
+        self.tabLocation.addTab(self.tabStatistics, "Statistics")
+        self.tabLocation.setCurrentWidget(self.tabDates)   # the "Species" tab
 
 
     def _addFilterActions(self):
         """Right-click menus that send a species or a date to the main filter,
         as the Species window and the species lists do.
 
-        Each pane gets its own actions, reading that pane's current row — a
-        right-click makes the clicked row current before the menu opens.
+        Each pane gets its own actions, reading that pane's current row.  The
+        menu names what each would set ("Set Sighting Filter to Steller's
+        Jay"), read from the same column; code_FilterMenu makes the clicked
+        row current before it opens.
         """
         def attach(widget, entries):
-            widget.setContextMenuPolicy(Qt.ActionsContextMenu)
-            for text, handler in entries:
-                action = QAction(text, self)
+            spec = {}
+            for column, wording, handler in entries:
+                action = QAction(self)
                 action.triggered.connect(handler)
                 widget.addAction(action)
+                spec[action] = (column, wording)
+            code_FilterMenu.installColumns(widget, spec)
 
         # Species tab: Tax, Species, First, Last, Checklists, % of Checklists
         attach(self.tblSpecies, [
-            ("Set Filter to Species",
+            (1, "{}",
              lambda: self._setSpeciesFilterFrom(self._cellText(self.tblSpecies, 1))),
-            ('Set Filter to "First" Date',
+            (2, "First Date ({})",
              lambda: self._setDateFilterFrom(self._cellText(self.tblSpecies, 2))),
-            ('Set Filter to "Last" Date',
+            (3, "Last Date ({})",
              lambda: self._setDateFilterFrom(self._cellText(self.tblSpecies, 3))),
         ])
         # Dates tab: the dates table (Rank, Date, Species, Checklists) and the
         # species seen on the selected date.
         attach(self.tblDates, [
-            ("Set Filter to Date",
+            (1, "{}",
              lambda: self._setDateFilterFrom(self._cellText(self.tblDates, 1))),
         ])
         attach(self.lstSpecies, [
-            ("Set Filter to Species",
+            (0, "{}",
              lambda: self._setSpeciesFilterFrom(
                  self.lstSpecies.currentItem().text()
                  if self.lstSpecies.currentItem() is not None else "")),
         ])
         # Checklists tab: Date, Time, Species, eBird
         attach(self.tblChecklists, [
-            ("Set Filter to Date",
+            (0, "{}",
              lambda: self._setDateFilterFrom(self._cellText(self.tblChecklists, 0))),
         ])
 
@@ -529,7 +534,7 @@ class Location(QMdiSubWindow, form_Location.Ui_frmLocation):
                 if self.tblDates.item(d,  1).text() == date:
                     self.tblDates.setCurrentCell(d,  1)
                     self.FillSpeciesForDate()
-                    self.tabLocation.setCurrentIndex(1)
+                    self.tabLocation.setCurrentWidget(self.tabDates)   # "Species"
                     break
 
 

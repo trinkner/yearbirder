@@ -9,6 +9,9 @@ import code_Location
 import code_Individual
 import code_Lists
 import code_Stylesheet
+import code_Stats
+import code_DataBase
+import code_FilterMenu
 from code_Web import satellite_toggle_js
 
 # import basic Python libraries
@@ -47,6 +50,16 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QMdiSubWindow,
+    QVBoxLayout,
+    QHBoxLayout,
+    QWidget,
+    QFrame,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QTableWidget,
+    QAbstractItemView,
+    QSizePolicy,
     )
 
 from PySide6.QtWebEngineWidgets import (
@@ -305,11 +318,11 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
         self.tblNewMonthSpecies.addAction(self.actionSetSpeciesFilter)
         self.tblNewMonthSpecies.addAction(self.actionSetDateFilterToMonth)
         self.tblNewCountrySpecies.addAction(self.actionSetSpeciesFilter)
-        self.tblNewCountrySpecies.addAction(self.actionSetLocationFilter)
+        self.tblNewCountrySpecies.addAction(self.actionSetCountryFilter)
         self.tblNewStateSpecies.addAction(self.actionSetSpeciesFilter)
-        self.tblNewStateSpecies.addAction(self.actionSetLocationFilter)
+        self.tblNewStateSpecies.addAction(self.actionSetStateFilter)
         self.tblNewCountySpecies.addAction(self.actionSetSpeciesFilter)
-        self.tblNewCountySpecies.addAction(self.actionSetLocationFilter)
+        self.tblNewCountySpecies.addAction(self.actionSetCountyFilter)
         self.tblNewLocationSpecies.addAction(self.actionSetSpeciesFilter)
         self.tblNewLocationSpecies.addAction(self.actionSetLocationFilter)
         
@@ -340,6 +353,35 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
         self.webItinerary.page().setBackgroundColor(QColor("#1e1f26"))
         self.verticalLayout_Itinerary.addWidget(self.webItinerary)
 
+        # Statistics tab, rightmost: the Statistics report for the trip's
+        # sightings.  Built lazily, like the Itinerary, the first time the tab
+        # is shown.
+        self.tabStatistics = QWidget()
+        self.tabStatistics.setObjectName("tabStatistics")
+        statsLayout = QVBoxLayout(self.tabStatistics)
+        statsLayout.setContentsMargins(0, 0, 0, 0)
+        self.webStats = QWebEngineView(self.tabStatistics)
+        self.webStats.setObjectName("webStats")
+        self.webStats.page().setBackgroundColor(QColor("#1e1f26"))
+        statsLayout.addWidget(self.webStats)
+        self.tabAnalysis.addTab(self.tabStatistics, "Statistics")
+
+        # Countries, States and Counties tabs, between Dates and Locations:
+        # the Locations tab's layout and logic at each level up the
+        # geographic hierarchy.
+        self._buildRegionTab("Country", "Countries")
+        self._buildRegionTab("State", "States")
+        self._buildRegionTab("County", "Counties")
+
+        # Every list and table with filter actions names what was clicked in
+        # its right-click menu: "Set Sighting Filter to Guatemala".
+        for widget in self.findChildren(QListWidget) + self.findChildren(QTableWidget):
+            if not widget.actions():
+                continue
+            code_FilterMenu.install(
+                widget,
+                lambda action, row, widget=widget: self._filterMenuName(widget, action, row))
+
         self.tabAnalysis.setCurrentIndex(0)
         self.speciesList = []
         self.filter = code_Filter.Filter()
@@ -349,6 +391,7 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
         self.newRegionsLoaded = False
         self.newLocationsLoaded = False
         self.itineraryLoaded = False
+        self.statisticsLoaded = False
         self.tabAnalysis.currentChanged.connect(self.onTabChanged)
         
         
@@ -376,6 +419,12 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
         species = None
         QApplication.setOverrideCursor(code_Cursors.waitCursor())
         if callingWidget.objectName() in (["lstSpecies", 
+                                                                            "lstCountrySpecies",
+                                                                            "lstCountryUniqueSpecies",
+                                                                            "lstStateSpecies",
+                                                                            "lstStateUniqueSpecies",
+                                                                            "lstCountySpecies",
+                                                                            "lstCountyUniqueSpecies",
                                                                             "lstLocationSpecies", 
                                                                             "lstLocationUniqueSpecies", 
                                                                             "lstDateUniqueSpecies", 
@@ -441,6 +490,7 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
         # a media refresh replays this method, so the itinerary built from the
         # previous sighting list is now stale
         self.itineraryLoaded = False
+        self.statisticsLoaded = False
         
         # ****Setup Species page****
         # get species and first/last date data from db 
@@ -516,6 +566,11 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
             self.lblLocations.setText("Locations: " + str(len(listLocations)))
             self.lblLocationsVisited.setText("Locations: " + str(len(listLocations)))
 
+        # ****Setup Countries, States and Counties pages****
+        self.FillRegionTab("Country")
+        self.FillRegionTab("State")
+        self.FillRegionTab("County")
+
         # ****Setup window's main labels****
         # set main species seen label text
         count = self.mdiParent.db.CountSpecies(self.speciesList)
@@ -546,6 +601,9 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
         if self.tabAnalysis.currentIndex() == self.tabAnalysis.indexOf(self.tabItinerary):
             self.FillItinerary()
             self.itineraryLoaded = True
+        elif self.tabAnalysis.currentIndex() == self.tabAnalysis.indexOf(self.tabStatistics):
+            self.FillStatistics()
+            self.statisticsLoaded = True
 
         return(True)
 
@@ -572,6 +630,25 @@ class TripReport(QMdiSubWindow, form_TripReport.Ui_frmTripReport):
             self.FillItinerary()
             self.itineraryLoaded = True
             QApplication.restoreOverrideCursor()
+        elif index == tabIndex(self.tabStatistics) and not self.statisticsLoaded:
+            QApplication.setOverrideCursor(code_Cursors.waitCursor())
+            try:
+                self.FillStatistics()
+                self.statisticsLoaded = True
+            finally:
+                QApplication.restoreOverrideCursor()
+
+
+    def FillStatistics(self):
+        """The Statistics report for the trip's sightings.  Fluid, so it
+        reflows in the tab, but not compact: a trip spans many places, so the
+        Regions section and per-place counts stay."""
+        db = self.mdiParent.db
+        report = code_Stats.StatsReport(self.mdiParent)
+        has_photos = db.photoDataFileOpenFlag
+        stats = report._computeStats(self.filteredSightingList, self.filter, has_photos)
+        self.webStats.setHtml(
+            report._generateHtml(stats, has_photos, dark=True, fluid=True))
 
 
     def _ensureSpeciesSubsetSightings(self):
@@ -1319,6 +1396,191 @@ document.addEventListener('click', function(e) {
         self.webItinerary.setUrl(QUrl.fromLocalFile(tmp_path))
 
 
+    def _filterMenuName(self, widget, action, row):
+        """What a right-click filter action names on this row.  In tables the
+        species is column 1, the Species table's first and last dates columns
+        3 and 4, and the place, year or month column 0."""
+        if action is self.actionSetSpeciesFilter:
+            column, wording = 1, "{}"
+        elif action is self.actionSetFirstDateFilter:
+            column, wording = 3, "First Date ({})"
+        elif action is self.actionSetLastDateFilter:
+            column, wording = 4, "Last Date ({})"
+        else:
+            column, wording = 0, "{}"
+        text = code_FilterMenu.cell(widget, row, column)
+        return wording.format(text) if text else ""
+
+
+    # ---- Countries, States and Counties tabs ----
+    # level is "Country", "State" or "County".  Each tab is three columns, as on the
+    # Locations tab: the trip's regions at that level, the species seen in
+    # the selected one, and the species seen only there.  A county is keyed
+    # by (state code, county name), so same-named counties in two states stay
+    # apart; a state by its code ("US-CO"), a country by its code.
+
+    _REGION_UNIQUE_LABEL = {"Country": "Observed only in country: ",
+                            "State":   "Observed only in state: ",
+                            "County":  "Observed only in county: "}
+
+    def _buildRegionTab(self, level, title):
+        tab = QWidget()
+        tab.setObjectName("tab" + title)
+        tab.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        row = QHBoxLayout(tab)
+        row.setContentsMargins(5, 5, 5, 5)
+        row.setSpacing(4)
+
+        def column(name):
+            frame = QFrame(tab)
+            frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+            frame.setFrameShape(QFrame.Shape.NoFrame)
+            frame.setLineWidth(0)
+            box = QVBoxLayout(frame)
+            box.setContentsMargins(5, 5, 5, 5)
+            box.setSpacing(4)
+            label = QLabel(frame)
+            label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            box.addWidget(label)
+            lst = QListWidget(frame)
+            lst.setObjectName(name)
+            lst.setContextMenuPolicy(Qt.ActionsContextMenu)
+            lst.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            lst.setProperty("showDropIndicator", False)
+            lst.setStyleSheet("QListWidget { background: #252730; }")
+            box.addWidget(lst)
+            row.addWidget(frame)
+            return label, lst
+
+        lblRegions, lstRegions = column("lst" + title)
+        lblSpecies, lstSpecies = column("lst" + level + "Species")
+        lblUnique, lstUnique = column("lst" + level + "UniqueSpecies")
+
+        lstRegions.currentRowChanged.connect(
+            lambda _row, level=level: self.FillSpeciesForRegion(level))
+        # "Set Filter to Country", "...to State", "...to County"; all three
+        # run setLocationFilter, which reads the level from the list's name
+        lstRegions.addAction(getattr(self, "actionSet" + level + "Filter"))
+        for lst in (lstSpecies, lstUnique):
+            lst.doubleClicked.connect(lambda _index, lst=lst: self.CreateIndividual(lst))
+            lst.addAction(self.actionSetSpeciesFilter)
+
+        if not hasattr(self, "_regionTabs"):
+            self._regionTabs = {}
+        self._regionTabs[level] = {
+            "tab": tab, "title": title,
+            "lblRegions": lblRegions, "lstRegions": lstRegions,
+            "lblSpecies": lblSpecies, "lstSpecies": lstSpecies,
+            "lblUnique": lblUnique, "lstUnique": lstUnique,
+            }
+        self.tabAnalysis.insertTab(
+            self.tabAnalysis.indexOf(self.tabLocations), tab, title)
+
+
+    def _regionKey(self, level, s):
+        """The sighting's region at this level, or None (a county left blank)."""
+        if level == "Country":
+            return s["country"] or None
+        if level == "State":
+            # a location that is a whole country (eBird's "Costa Rica")
+            # carries only the country prefix, "CR-": no state
+            state = s["state"]
+            return state if state and not state.endswith("-") else None
+        if s["county"] == "":
+            return None
+        return (s["state"], s["county"])
+
+
+    def _regionName(self, level, key):
+        db = self.mdiParent.db
+        if level == "Country":
+            return db.GetCountryName(key)
+        if level == "State":
+            return db.GetStateName(key)
+        stateName = db.GetStateName(key[0])
+        return key[1] + (", " + stateName if stateName else "")
+
+
+    def _regionSpecies(self, level, key):
+        """(species, uniqueSpecies) for one region of the trip: everything
+        seen there, in the report's taxonomic order, and the part of it seen
+        nowhere else on the trip."""
+        inside = []
+        elsewhere = set()
+        for s in self.filteredSightingList:
+            if self._regionKey(level, s) == key:
+                inside.append(s)
+            else:
+                elsewhere.add(s["commonName"])
+        species = self.mdiParent.db.GetSpecies(code_Filter.Filter(), inside) if inside else []
+        unique = [name for name in species if name not in elsewhere]
+        return species, unique
+
+
+    def FillRegionTab(self, level):
+        t = self._regionTabs[level]
+        keys = {self._regionKey(level, s) for s in self.filteredSightingList}
+        keys.discard(None)
+        named = sorted(((self._regionName(level, k), k) for k in keys),
+                       key=lambda pair: pair[0].lower())
+
+        lst = t["lstRegions"]
+        lst.blockSignals(True)
+        lst.clear()
+        for name, key in named:
+            item = QListWidgetItem(name)
+            item.setData(Qt.UserRole, key)
+            lst.addItem(item)
+        lst.setSpacing(2)
+        lst.blockSignals(False)
+
+        t["lblRegions"].setText(t["title"] + ": " + str(len(named)))
+        if named:
+            lst.setCurrentRow(0)
+            self.FillSpeciesForRegion(level)
+        else:
+            for name in ("lstSpecies", "lstUnique"):
+                t[name].clear()
+            t["lblSpecies"].setText("Species: 0")
+            t["lblUnique"].setText(self._REGION_UNIQUE_LABEL[level] + "0")
+
+
+    def FillSpeciesForRegion(self, level):
+        t = self._regionTabs[level]
+        item = t["lstRegions"].currentItem()
+        if item is None:
+            return
+        species, unique = self._regionSpecies(level, item.data(Qt.UserRole))
+        self._fillSpeciesColumn(t["lstSpecies"], t["lblSpecies"], species, "Species: ")
+        self._fillSpeciesColumn(t["lstUnique"], t["lblUnique"], unique,
+                                self._REGION_UNIQUE_LABEL[level])
+
+
+    def _fillSpeciesColumn(self, lst, label, names, prefix):
+        """A species list as the Locations tab draws one: bold, species in the
+        species color and other taxa in gray, counted separately."""
+        lst.clear()
+        lst.addItems(names)
+        lst.setSpacing(2)
+        font = QFont()
+        font.setBold(True)
+        count = 0
+        taxa = 0
+        for R in range(lst.count()):
+            item = lst.item(R)
+            item.setFont(font)
+            if code_DataBase.isFullSpecies(item.text()):
+                item.setForeground(code_Stylesheet.speciesColor)
+                count += 1
+            else:
+                item.setForeground(Qt.gray)
+                taxa += 1
+        text = prefix + str(count)
+        if taxa > 0:
+            text += " + " + str(taxa) + " taxa"
+        label.setText(text)
+
+
     def FillSpeciesForLocation(self):
         # create temporary filter for query with nothing but needed location
         location = self.lstLocations.currentItem().text()
@@ -1451,6 +1713,23 @@ document.addEventListener('click', function(e) {
         standard PDF footer, so a printed and a saved Trip Report match.
         """
         return self.mdiParent.pdfFooterText()
+
+
+    def _pdfStatistics(self):
+        """The Statistics report's light (PDF) sections for the trip: the
+        same HTML the Statistics window prints, body only, so its sections
+        sit under this document's band.  QTextDocument ignores the report's
+        CSS grid, so the sections stack, exactly as in that window's PDF."""
+        db = self.mdiParent.db
+        report = code_Stats.StatsReport(self.mdiParent)
+        has_photos = db.photoDataFileOpenFlag
+        stats = report._computeStats(self.filteredSightingList, self.filter, has_photos)
+        page = report._generateHtml(stats, has_photos, dark=False)
+        start = page.find("<body>")
+        end = page.rfind("</body>")
+        if start < 0 or end < 0:
+            return ""
+        return page[start + len("<body>"):end]
 
 
     def _pdfBand(self, title, note="", pageBreak=False):
@@ -1832,6 +2111,26 @@ th {{ text-align: left; font-weight: bold; }}
             html += self._pdfGrid(species)
             html += "<p></p>"
 
+        # ---- countries, states and counties ----
+        for level in ("Country", "State", "County"):
+            t = self._regionTabs[level]
+            lst = t["lstRegions"]
+            n = lst.count()
+            html += self._pdfBand(
+                t["title"],
+                f"{n:,} {t['title'].lower() if n != 1 else level.lower()}",
+                pageBreak=True)
+            html += ("<p class='note'>An asterisk marks a species seen only in "
+                     f"that {level.lower()}.</p><p></p>")
+            for r in range(n):
+                item = lst.item(r)
+                species, unique = self._regionSpecies(level, item.data(Qt.UserRole))
+                uniqueSet = set(unique)
+                html += self._pdfSubBand(item.text(), f"{len(species)} species")
+                html += self._pdfGrid(
+                    [s + "*" if s in uniqueSet else s for s in species])
+                html += "<p></p>"
+
         # ---- locations ----
         html += self._pdfBand(
             "Locations",
@@ -1881,6 +2180,11 @@ th {{ text-align: left; font-weight: bold; }}
             html += "<p></p>" + self._pdfBand(
                 title, f"{len(pairs):,} species" if pairs else "none")
             html += self._pdfPairTable(pairs, column)
+
+        # ---- statistics ----
+        # Last, as its tab is last.
+        html += self._pdfBand("Statistics", pageBreak=True)
+        html += self._pdfStatistics()
 
         html += "</body></html>"
 
@@ -1943,6 +2247,20 @@ th {{ text-align: left; font-weight: bold; }}
             location = self.focusWidget().currentItem().text()
             self.mdiParent.setLocationFilter(location)
 
+        if self.focusWidget().objectName() == "lstCountries":
+            # the item shows the country's name, as the main filter does
+            self.mdiParent.setCountryFilter(self.focusWidget().currentItem().text())
+
+        if self.focusWidget().objectName() == "lstStates":
+            # the item shows the state's name, as the main filter does
+            self.mdiParent.setStateFilter(self.focusWidget().currentItem().text())
+
+        if self.focusWidget().objectName() == "lstCounties":
+            # the item shows "County, State"; the main filter lists counties
+            # by their bare name
+            key = self.focusWidget().currentItem().data(Qt.UserRole)
+            self.mdiParent.setCountyFilter(key[1])
+
 
     def setSpeciesFilter(self):
 
@@ -1960,6 +2278,13 @@ th {{ text-align: left; font-weight: bold; }}
 
         if self.focusWidget().objectName() in ([
             "lstSpecies",
+            "lstDateUniqueSpecies",
+            "lstCountrySpecies",
+            "lstCountryUniqueSpecies",
+            "lstStateSpecies",
+            "lstStateUniqueSpecies",
+            "lstCountySpecies",
+            "lstCountyUniqueSpecies",
             "lstLocationSpecies",
             "lstLocationUniqueSpecies",
             "lstNewLifeSpecies"
