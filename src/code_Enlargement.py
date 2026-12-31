@@ -94,6 +94,27 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
         def wheelEvent(self,event):
             adj = 1 + event.angleDelta().y()/120 * 0.1
             self.scale(adj, adj)
+            self._keepCursorHidden()
+
+        # ScrollHandDrag sets the viewport's own cursor on every press and
+        # release (closed hand, open hand, arrow), and on macOS that cursor can
+        # show through the app-wide blank override, so an F7-hidden cursor
+        # reappeared while panning and zooming.  Re-hide after each one.
+        def mousePressEvent(self, event):
+            super().mousePressEvent(event)
+            self._keepCursorHidden()
+
+        def mouseReleaseEvent(self, event):
+            super().mouseReleaseEvent(event)
+            self._keepCursorHidden()
+
+        def mouseMoveEvent(self, event):
+            super().mouseMoveEvent(event)
+            self._keepCursorHidden()
+
+        def _keepCursorHidden(self):
+            if self.mdiParent and not self.mdiParent.cursorIsVisible:
+                self.mdiParent._reassertHiddenCursor()
 
 
         def mouseDoubleClickEvent(self, event):
@@ -161,8 +182,14 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
 
             
         def contextMenuEvent(self, event):
-    
-            QApplication.restoreOverrideCursor()           
+
+            # Show the cursor for the menu; re-hidden below unless the choice
+            # was to show it or to leave full screen.  (This used to pop the
+            # blank cursor without recording it, so after any other choice the
+            # cursor stayed visible while F7 believed it hidden.)
+            wasHidden = not self.mdiParent.cursorIsVisible
+            if wasHidden:
+                self.mdiParent._showCursor()
 
             menu = QMenu(self)
             menu.setStyleSheet("color:silver; background-color: #343333;")
@@ -174,7 +201,7 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
             menu.addSeparator()
             
             if self.mdiParent._fullScreen:
-                if self.mdiParent.cursorIsVisible:
+                if not wasHidden:
                     actionToggleHideCursor = menu.addAction("Hide cursor (F7)")
                 else:
                     actionToggleHideCursor = menu.addAction("Show cursor (F7)")
@@ -208,7 +235,10 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
 
             if self.mdiParent._fullScreen:
                 if action == actionToggleHideCursor:
-                    self.parent().toggleHideCursor()
+                    if not wasHidden:          # "Show cursor": already shown
+                        self.parent().toggleHideCursor()
+                elif wasHidden and action != actionToggleFullScreen:
+                    self.mdiParent._hideCursor()
 
             if action == actionFitToWindow:
                 self.parent().fitEnlargement()
@@ -418,6 +448,7 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
         self.horizontalGroupBox.setLayout(ratingLayout)
 
         self.cursorIsVisible = True
+        self._blankCursorPushed = False   # see _hideCursor
 
 
     def resizeEvent(self, event):
@@ -716,13 +747,54 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
         # toggle visibility of the cursor — only in full screen
         if not self._fullScreen:
             return()
-        
-        if self.cursorIsVisible is True:
-            QApplication.setOverrideCursor(QCursor(Qt.BlankCursor))
-            self.cursorIsVisible = False
+
+        if self.cursorIsVisible:
+            self._hideCursor()
         else:
+            self._showCursor()
+
+    # The F7 cursor is one entry on Qt's app-wide override-cursor stack, which
+    # other code shares (wait cursors).  Every hide and show goes through these
+    # two so the entry is pushed once and popped once — an unpaired pop takes
+    # someone else's cursor off the stack.
+
+    def _hideCursor(self):
+        if not self._blankCursorPushed:
+            QApplication.setOverrideCursor(QCursor(Qt.BlankCursor))
+            self._blankCursorPushed = True
+        self.viewEnlargement.viewport().setCursor(Qt.BlankCursor)
+        self.cursorIsVisible = False
+
+    def _showCursor(self):
+        self.cursorIsVisible = True
+        self._popBlankCursor()
+        # ScrollHandDrag's resting cursor
+        self.viewEnlargement.viewport().setCursor(Qt.OpenHandCursor)
+
+    def _popBlankCursor(self):
+        if not self._blankCursorPushed or not self.cursorIsVisible:
+            return
+        top = QApplication.overrideCursor()
+        if top is None:                       # already popped elsewhere
+            self._blankCursorPushed = False
+        elif top.shape() == Qt.BlankCursor:
             QApplication.restoreOverrideCursor()
-            self.cursorIsVisible = True   
+            self._blankCursorPushed = False
+        else:
+            # A wait cursor sits on top of ours; Qt can only pop the top, so
+            # try again once it is gone rather than leave the blank stranded.
+            QTimer.singleShot(200, self._popBlankCursor)
+
+    def _reassertHiddenCursor(self):
+        """Called by the view after it handles mouse input while F7 is on."""
+        vp = self.viewEnlargement.viewport()
+        if vp.cursor().shape() != Qt.BlankCursor:
+            vp.setCursor(Qt.BlankCursor)
+        # Something popped our blank override without pushing its own: put it
+        # back.  A different cursor on top (a wait cursor) is left alone.
+        if QApplication.overrideCursor() is None:
+            QApplication.setOverrideCursor(QCursor(Qt.BlankCursor))
+            self._blankCursorPushed = True
         
 
     def detachFile(self):
@@ -912,7 +984,8 @@ class Enlargement(QMdiSubWindow, form_Enlargement.Ui_frmEnlargement):
             self._fullScreen = False
             if mainWindow._fullScreenChild is self:
                 mainWindow._fullScreenChild = None
-            QApplication.restoreOverrideCursor()
+            if not self.cursorIsVisible:
+                self._showCursor()
             # Fade out, then re-attach to the MDI in the finished callback.
             self._startFade(1.0, 0.0, on_done=self._reattachFromFullScreen)
             return
