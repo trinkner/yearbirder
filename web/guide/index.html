@@ -531,7 +531,7 @@
 </table>
 <p>The count of locations is shown in the window title, e.g., <em>"Locations: All species, locations, and dates (702 Locations)"</em>.</p>
 <p>Right-clicking a location lets you set it, or its country, state or county, as the active location filter, or open it on a map.</p>
-<p>Double-clicking a location opens its <strong>Location window</strong>. It opens on the <strong>Statistics</strong> tab: the <a href="#statistics">Statistics</a> report for that one place, without the Regions section. In its Species, Dates and Checklists tabs, right-click a row to set the main filter to that species or date — on the Species tab, to the species or its first or last date there.</p>
+<p>Double-clicking a location opens its <strong>Location window</strong>. It opens on the <strong>Species</strong> tab. The <strong>Statistics</strong> tab, at the right, shows the <a href="#statistics">Statistics</a> report for that one place, without the Regions section. In its Species, Dates and Checklists tabs, right-click a row to set the main filter to that species or date — on the Species tab, to the species or its first or last date there.</p>
 
 <p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
 
@@ -630,14 +630,19 @@
 <ul>
   <li><strong>Species</strong> — Full species list with counts, first and last dates.</li>
   <li><strong>Dates</strong> — Date-by-date breakdown; select a date to see the species seen on it.</li>
+  <li><strong>Countries</strong> — Country-by-country breakdown; select a country to see the species seen there, and the species seen <em>only</em> there.</li>
+  <li><strong>States</strong> — The same for states and provinces.</li>
+  <li><strong>Counties</strong> — The same for counties, each shown with its state, so same-named counties in different states stay apart.</li>
   <li><strong>Locations</strong> — Location-by-location breakdown; select a location to see the species seen there, and the species seen <em>only</em> there.</li>
   <li><strong>Map</strong> — Every location in the report, each numbered by the order you first birded it, matching the Itinerary.</li>
   <li><strong>Itinerary</strong> — Every checklist in the filtered set, in chronological order, grouped by date. Each stop shows its time, location, protocol, duration, distance, and your checklist comments, with the species recorded there listed beside them. Click a location to open its Location window, or a species to open its Individual window.</li>
   <li><strong>New for Dates</strong> — New life species, new year species, and new species for the month range.</li>
   <li><strong>New for Regions</strong> — New country, state, and county species.</li>
   <li><strong>New for Locations</strong> — Species new to each location.</li>
+  <li><strong>Statistics</strong> — The <a href="#statistics">Statistics</a> report for the trip's sightings.</li>
 </ul>
-<p><strong>Create PDF</strong> turns the Trip Report into a formatted document: a title block and summary, the report's tables, the map, and the Itinerary as its own section, with the generation date and page number on every page.</p>
+<p>Double-click a species in any tab to open its <a href="#individual-species">Individual Species</a> window. Right-click a row in any list to set the main filter to what it shows; the menu names it, as in <strong>Set Sighting Filter to Guatemala</strong> or <strong>Set Sighting Filter to Steller's Jay</strong>. On the Species tab the menu also offers the species' first and last dates.</p>
+<p><strong>Create PDF</strong> turns the Trip Report into a formatted document: a title block and summary, the report's tables, the map, the Itinerary as its own section, and the Statistics report at the end, with the generation date and page number on every page. The Countries, States, Counties and Locations sections mark with an asterisk the species seen only in that place.</p>
 <p>The window title includes a species count, e.g., <em>"Trip Report: New York (87 Species)"</em>.</p>
 
 <p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
@@ -887,7 +892,7 @@
 <p>It shows a comprehensive view of your sightings of one particular species:</p>
 <ul>
   <li><strong>All sightings</strong> — every checklist on which you recorded this species, with date, location, and count.</li>
-  <li><strong>Locations summary</strong> — a breakdown of sightings by country, state, county and location. Right-click any of them to set the main filter to it (<strong>Set Filter to Country</strong>, <strong>State</strong>, <strong>County</strong> or <strong>Location</strong>). Select one to list the dates you recorded the species there; right-click a date and choose <strong>Set Filter to Date</strong> to set the main filter to that day.</li>
+  <li><strong>Locations summary</strong> — a breakdown of sightings by country, state, county and location. Right-click any of them to set the main filter to it; the menu names the place, as in <strong>Set Sighting Filter to Colorado</strong>. Select one to list the dates you recorded the species there; right-click a date and choose <strong>Set Sighting Filter to</strong> that date to set the main filter to that day.</li>
   <li><strong>Yearly summary</strong> — how many times you recorded the species in each year.</li>
   <li><strong>Monthly summary</strong> — which months you most often record this species (useful for understanding migration timing).</li>
   <li><strong>Conservation status</strong> — under the order and family, the species' IUCN Red List category (Least Concern, Near Threatened, Vulnerable, Endangered, Critically Endangered, and so on), after a small circle in the category's color holding its two-letter code (LC, NT, VU, EN, CR, EW, EX, DD, or NA for Not Available), from BirdLife International, the Red List authority for birds. Species BirdLife does not recognize (usually recent eBird splits), and slashes, spuhs and hybrids, read <strong>Not Available</strong>.</li>
