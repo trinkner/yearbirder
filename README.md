@@ -21,6 +21,13 @@ Full version history and downloads: [yearbirder.org](https://yearbirder.org)
 
 ---
 
+## What's New in v2.27
+
+- **Trip Report** — new Countries, States and Counties tabs show the species seen in each region and those seen only there; a new Statistics tab summarizes the trip. Create PDF includes all four.
+- **Filter menus** — right-click menus throughout Yearbirder name what they set, such as “Set Sighting Filter to Guatemala”.
+- **Location window** — opens on the Species tab; the Statistics tab moved to the right end.
+- **Fixes** — Community Sightings, Notable Sightings, regional species lists and the Hotspot Map now use counties outside the US, such as Hampshire, instead of the whole state; the Sightings Explorer no longer crashes on macOS; the Species Gallery counts full species, matching Date Totals; in a full-screen enlargement, a cursor hidden with F7 stays hidden while zooming and panning; browse windows sorted by rating re-sort when a rating changes in an enlargement.
+
 ## What's New in v2.26
 
 - **Dependencies** — updated dependency software packages to December 2026 releases for security and bug fixes; macOS 14.4 or later is now required.
