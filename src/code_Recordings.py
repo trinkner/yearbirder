@@ -624,6 +624,12 @@ class Recordings(QMdiSubWindow, form_Recordings.Ui_frmRecordings):
         now gets it from the Descending default _sortKeyChanged applies.  Note
         sorted() is stable, so reversing keeps tied items in their original
         relative order rather than flipping them too."""
+        order = self._sortOrder()
+        self.audioList = [self.audioList[i] for i in order]
+        return order
+
+    def _sortOrder(self):
+        """The permutation _sortAudioList applies, without applying it."""
         idx = range(len(self.audioList))
         reverse = self.rdoSortDescending.isChecked()
         if self.rdoSortSpecies.isChecked():
@@ -660,7 +666,6 @@ class Recordings(QMdiSubWindow, form_Recordings.Ui_frmRecordings):
                            reverse=reverse)
         else:
             order = list(idx)
-        self.audioList = [self.audioList[i] for i in order]
         return order
 
     def SortAndDisplayRecordings(self):
@@ -780,22 +785,9 @@ class Recordings(QMdiSubWindow, form_Recordings.Ui_frmRecordings):
         self._filePaths[row] = fileName
 
         # ── Col 1: caption ─────────────────────────────────────────────────
-        # Prefer the recording's true (embedded) creation date/time; fall
-        # back to the checklist date/time when the file carries no metadata.
-        dateLine = self.captureDateLine(a, s)
-
-        rating = a.get("rating", "0")
-
-        # No Duration line — the duration is visible on the spectrogram's
-        # time axis; the blank line matches the Photos browser caption.
-        captionText = (
-            "<br><br>"
-            '<span style="font-size: 1.1em; font-weight: bold;">' + fullSpeciesName(s) + "</span><br>"
-            "<i>" + s["scientificName"] + "</i><br><br>"
-            + s["location"] + "<br>"
-            + dateLine + "<br><br>"
-            + "Rating: " + rating
-        )
+        # Prefers the recording's true (embedded) creation date/time, falling
+        # back to the checklist's when the file carries no metadata.
+        captionText = self._cardCaption(a, s)
 
         labelCaption = QLabel()
         labelCaption.setTextFormat(Qt.RichText)
@@ -819,13 +811,60 @@ class Recordings(QMdiSubWindow, form_Recordings.Ui_frmRecordings):
         rowLayout.setSpacing(2)
         rowLayout.addWidget(visContainer)
         rowLayout.addWidget(labelCaption, 1)   # caption absorbs the extra width
+        rowWidget.mediaCaption = (labelCaption, a, s)   # see refreshMedia
 
         self.rowsLayout.addWidget(rowWidget)
         self._rowWidgets[row] = rowWidget
 
+    def _cardCaption(self, a, s):
+        # No Duration line — the duration is visible on the spectrogram's
+        # time axis; the blank line matches the Photos browser caption.
+        return ("<br><br>"
+                '<span style="font-size: 1.1em; font-weight: bold;">' + fullSpeciesName(s) + "</span><br>"
+                "<i>" + s["scientificName"] + "</i><br><br>"
+                + s["location"] + "<br>"
+                + self.captureDateLine(a, s) + "<br><br>"
+                + "Rating: " + a.get("rating", "0"))
+
     def _endLayout(self):
         """Called once every cell has been added (the grid flushes its last row)."""
         pass
+
+    # ── Live rating updates ───────────────────────────────────────────────────
+
+    def refreshMedia(self):
+        """MainWindow.notifyMediaChanged calls this after any catalog change,
+        including a rating set in a Recording Enlargement opened from this
+        window.  The Enlargement edits the same record dicts this window
+        holds, so the new rating is already in audioList; show it in each
+        card's text and, when sorted by Rating, move the card to its new
+        place.  The scroll position is kept.  A re-sort stops playback (see
+        SortAndDisplayRecordings), so it happens only when the order changes."""
+        if not self.audioList:
+            return
+        if self._sorting or self.threadsRemaining > 0:
+            # in-flight loads address cells by their old row numbers
+            QTimer.singleShot(300, self.refreshMedia)
+            return
+        for row, w in self._rowWidgets.items():
+            self._refreshCellText(w)
+        if not self.rdoSortRating.isChecked():
+            return
+        if self._sortOrder() == list(range(len(self.audioList))):
+            return
+        bar = self.scrollArea.verticalScrollBar()
+        pos = bar.value()
+        self.SortAndDisplayRecordings()
+        bar.setValue(pos)
+        QTimer.singleShot(0, lambda: bar.setValue(pos))   # after any reflow
+
+    def _refreshCellText(self, w):
+        """Re-render a card's caption from its record (see _addCell)."""
+        ref = getattr(w, "mediaCaption", None)
+        if ref is not None:
+            label, record, s = ref
+            label.setText(self._cardCaption(record, s))
+
 
     @staticmethod
     def captureDate(a, s):

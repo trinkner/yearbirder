@@ -139,11 +139,8 @@ class PhotosGrid(code_Photos.Photos):
         # and the padding around it open the photo too.
         cell.mousePressEvent = partial(self._photoClicked, row)
         # Full detail on hover — the card view's caption in tooltip form.
-        cell.setToolTip(
-            f'{fullSpeciesName(s)}\n{s["scientificName"]}\n'
-            f'{s["location"]}\n{self.captureDateLine(p, s)}\n'
-            f'Rating: {p["rating"]}'
-        )
+        cell.setToolTip(self._cellTooltip(p, s))
+        cell.mediaTooltip = (p, s)   # see _refreshCellText
 
         lay = QVBoxLayout(cell)
         lay.setContentsMargins(6, 6, 6, 6)
@@ -161,6 +158,17 @@ class PhotosGrid(code_Photos.Photos):
             self._rowContainers.append(self._newRowContainer())
         self._rowContainers[-1].layout().insertWidget(
             self._rowContainers[-1].layout().count() - 1, cell)
+
+    def _cellTooltip(self, p, s):
+        return (f'{fullSpeciesName(s)}\n{s["scientificName"]}\n'
+                f'{s["location"]}\n{self.captureDateLine(p, s)}\n'
+                f'Rating: {p["rating"]}')
+
+    def _refreshCellText(self, w):
+        """A grid cell shows its rating only in the hover tooltip."""
+        ref = getattr(w, "mediaTooltip", None)
+        if ref is not None:
+            w.setToolTip(self._cellTooltip(*ref))
 
     def _endLayout(self):
         pass   # rows are flushed as they fill; nothing to close out

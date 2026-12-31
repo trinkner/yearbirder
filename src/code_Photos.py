@@ -538,6 +538,12 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
         now gets it from the Descending default _sortKeyChanged applies.  Note
         sorted() is stable, so reversing keeps tied items in their original
         relative order rather than flipping them too."""
+        order = self._sortOrder()
+        self.photoList = [self.photoList[i] for i in order]
+        return order
+
+    def _sortOrder(self):
+        """The permutation _sortPhotoList applies, without applying it."""
         idx = range(len(self.photoList))
         reverse = self.rdoSortDescending.isChecked()
         # Alphabetical and Taxonomy group each species' photos together; within
@@ -578,7 +584,6 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
                            reverse=reverse)
         else:
             order = list(idx)
-        self.photoList = [self.photoList[i] for i in order]
         return order
 
     def SortAndDisplayPhotos(self):
@@ -647,14 +652,7 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
         labelCaption = QLabel()
         labelCaption.setTextFormat(Qt.RichText)
         labelCaption.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        labelCaption.setText(
-            "<br><br>"
-            '<span style="font-size: 1.1em; font-weight: bold;">' + fullSpeciesName(s) + "</span><br>"
-            "<i>" + s["scientificName"] + "</i><br><br>" +
-            s["location"] + "<br>" +
-            self.captureDateLine(p, s) + "<br><br>" +
-            "Rating: " + p["rating"]
-        )
+        labelCaption.setText(self._cardCaption(p, s))
         labelCaption.setObjectName("mediaCaption")
 
         # One container widget per row in a QVBoxLayout (avoids the grid's
@@ -670,14 +668,58 @@ td { width: 50%; vertical-align: top; padding: 6px; text-align: center; }
         rowLayout.setSpacing(2)
         rowLayout.addWidget(buttonPhoto)
         rowLayout.addWidget(labelCaption, 1)   # caption absorbs the extra width
+        rowWidget.mediaCaption = (labelCaption, p, s)   # see refreshMedia
 
         self.rowsLayout.addWidget(rowWidget)
         self._photoButtons[row] = buttonPhoto
         self._rowWidgets[row] = rowWidget
 
+    def _cardCaption(self, p, s):
+        return ("<br><br>"
+                '<span style="font-size: 1.1em; font-weight: bold;">' + fullSpeciesName(s) + "</span><br>"
+                "<i>" + s["scientificName"] + "</i><br><br>" +
+                s["location"] + "<br>" +
+                self.captureDateLine(p, s) + "<br><br>" +
+                "Rating: " + p["rating"])
+
     def _endLayout(self):
         """Called once every cell has been added (grid flushes its last row)."""
         pass
+
+    # ── Live rating updates ───────────────────────────────────────────────────
+
+    def refreshMedia(self):
+        """MainWindow.notifyMediaChanged calls this after any catalog change,
+        including a rating set in an Enlargement opened from this window.  The
+        Enlargement edits the same record dicts this window holds, so the new
+        rating is already in photoList; show it in each card's text and, when
+        sorted by Rating, move the card to its new place.  The scroll position
+        is kept, so the rating session carries on where it was."""
+        if not self.photoList:
+            return
+        if self._sorting or self._building or self.threadsRemaining > 0:
+            # in-flight loads address cells by their old row numbers
+            QTimer.singleShot(300, self.refreshMedia)
+            return
+        for row, w in self._rowWidgets.items():
+            self._refreshCellText(w)
+        if not self.rdoSortRating.isChecked():
+            return
+        if self._sortOrder() == list(range(len(self.photoList))):
+            return   # already in rating order: leave playback and layout alone
+        bar = self.scrollArea.verticalScrollBar()
+        pos = bar.value()
+        self.SortAndDisplayPhotos()
+        bar.setValue(pos)
+        QTimer.singleShot(0, lambda: bar.setValue(pos))   # after any reflow
+
+    def _refreshCellText(self, w):
+        """Re-render a card's caption from its record (see _addCell)."""
+        ref = getattr(w, "mediaCaption", None)
+        if ref is not None:
+            label, record, s = ref
+            label.setText(self._cardCaption(record, s))
+
 
     @staticmethod
     def captureDate(p, s):

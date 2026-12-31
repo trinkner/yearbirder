@@ -157,11 +157,8 @@ class RecordingsGrid(code_Recordings.Recordings):
         # Full detail on hover — the card view's caption in tooltip form.  The
         # card itself is NOT click-to-open: the Play button and scrubber live
         # inside it, so opening the Enlargement stays on the spectrogram.
-        cell.setToolTip(
-            f'{fullSpeciesName(s)}\n{s["scientificName"]}\n'
-            f'{s["location"]}\n{self.captureDateLine(a, s)}\n'
-            f'Rating: {a.get("rating", "0")}'
-        )
+        cell.setToolTip(self._cellTooltip(a, s))
+        cell.mediaTooltip = (a, s)   # see _refreshCellText
 
         lay = QVBoxLayout(cell)
         lay.setContentsMargins(6, 6, 6, 6)
@@ -183,6 +180,17 @@ class RecordingsGrid(code_Recordings.Recordings):
             self._rowContainers.append(self._newRowContainer())
         lay_row = self._rowContainers[-1].layout()
         lay_row.insertWidget(lay_row.count() - 1, cell)
+
+    def _cellTooltip(self, a, s):
+        return (f'{fullSpeciesName(s)}\n{s["scientificName"]}\n'
+                f'{s["location"]}\n{self.captureDateLine(a, s)}\n'
+                f'Rating: {a.get("rating", "0")}')
+
+    def _refreshCellText(self, w):
+        """A grid cell shows its rating only in the hover tooltip."""
+        ref = getattr(w, "mediaTooltip", None)
+        if ref is not None:
+            w.setToolTip(self._cellTooltip(*ref))
 
     def _endLayout(self):
         pass
