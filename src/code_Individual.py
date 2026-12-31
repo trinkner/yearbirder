@@ -10,6 +10,7 @@ import code_Photos
 import code_Recordings
 import code_Stylesheet
 import code_DataBase
+import code_FilterMenu
 
 # import the Qt components we'll use
 # do this so later we won't have to clutter our code with references to parent Qt classes 
@@ -198,8 +199,8 @@ class Individual(QMdiSubWindow, form_Individual.Ui_frmIndividual):
         # so the action reads currentItem().
         self.actionSetDateFilter = QAction("Set Filter to Date", self)
         self.actionSetDateFilter.triggered.connect(self.setDateFilter)
-        self.lstDates.setContextMenuPolicy(Qt.ActionsContextMenu)
         self.lstDates.addAction(self.actionSetDateFilter)
+        code_FilterMenu.installColumns(self.lstDates, {self.actionSetDateFilter: 0})
 
         # Right-click any level of the By Location tree — country, state,
         # county or location — to set the main filter to it.  Built per click
@@ -732,7 +733,7 @@ class Individual(QMdiSubWindow, form_Individual.Ui_frmIndividual):
         level = self._locationLevel(item)
         name = item.text(0)
         menu = QMenu(self)
-        action = menu.addAction(f"Set Filter to {level}")
+        action = menu.addAction(code_FilterMenu.label(name))
         # Two tree labels name nothing the filter can select: "No County Name"
         # groups locations without a county, and a bare code such as "GR-" is
         # the "state" eBird gives a checklist entered at country level only.

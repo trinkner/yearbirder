@@ -5,6 +5,7 @@ from code_Stylesheet import YBFont
 
 import code_Filter
 import code_MediaRefresh
+import code_FilterMenu
 import code_Lists
 import code_Individual
 
@@ -63,7 +64,7 @@ class Families(QMdiSubWindow, form_Families.Ui_frmFamilies):
             menu = QMenu()
             menu.setStyleSheet("color:black; background-color: white;")
             
-            actionSetFilterToFamily = menu.addAction("Set filter to " + self.family)
+            actionSetFilterToFamily = menu.addAction(code_FilterMenu.label(self.family))
             
             action = menu.exec(event.screenPos())
             
@@ -91,6 +92,12 @@ class Families(QMdiSubWindow, form_Families.Ui_frmFamilies):
         self.actionSetFilterToSpecies.triggered.connect(self.lstSpeciesSetFilterToSpecies)  
 
         self.tblPieChartLegend.addAction(self.actionSetFamilyFilterToPieChartLegendFamily)
+
+        # right-click menus name what they would filter on
+        code_FilterMenu.installColumns(self.lstFamilies, {self.actionSetFilterToFamily: 0})
+        code_FilterMenu.installColumns(self.lstSpecies, {self.actionSetFilterToSpecies: 0})
+        code_FilterMenu.installColumns(
+            self.tblPieChartLegend, {self.actionSetFamilyFilterToPieChartLegendFamily: 1})
         self.actionSetFamilyFilterToPieChartLegendFamily.triggered.connect(self.tblPieChartLegendSetFilterToFamily)  
                      
         self.lstFamilies.setSpacing(2)

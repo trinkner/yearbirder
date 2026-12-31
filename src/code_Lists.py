@@ -10,6 +10,7 @@ import code_Individual
 import code_DataBase
 import code_FloatDelegate
 import code_Stylesheet
+import code_FilterMenu
 
 # import basic Python libraries
 from copy import deepcopy
@@ -215,6 +216,8 @@ class Lists(QMdiSubWindow, form_Lists.Ui_frmSpeciesList):
         self.actionSetLocationFilter.triggered.connect(self.setLocationFilter)
         self.tblList.horizontalHeader().sortIndicatorChanged.connect(self.afterSort)
         self.resized.connect(self.resizeMe)
+        # right-click menus name what they would filter on
+        code_FilterMenu.install(self.tblList, self._filterMenuName)
 
         # A single checklist's Photos and Recordings buttons, under Location;
         # shown only when the checklist has media (see _updateMediaButtons).
@@ -252,6 +255,48 @@ class Lists(QMdiSubWindow, form_Lists.Ui_frmSpeciesList):
         self.txtChecklistComments.setMaximumHeight(floor(.15 * windowHeight))  
     
    
+    def _filterMenuName(self, action, row):
+        """What a right-click filter action names on this row, read from the
+        same column its handler (setDateFilter and the rest) reads."""
+        if self.listType == "Single Checklist":
+            # the checklist's date and place belong to the whole list
+            if action is self.actionSetDateFilter:
+                return self.filter.getStartDate()
+            if action is self.actionSetLocationFilter:
+                return getattr(self, "headerLocation", self.lblLocation.text())
+        spec = {
+            "Species": {
+                self.actionSetSpeciesFilter:   1,
+                self.actionSetFirstDateFilter: (2, "First Date ({})"),
+                self.actionSetLastDateFilter:  (3, "Last Date ({})"),
+                },
+            "Single Checklist": {
+                self.actionSetSpeciesFilter:   1,
+                },
+            "Checklists": {
+                self.actionSetCountryFilter:   0,
+                self.actionSetStateFilter:     1,
+                self.actionSetCountyFilter:    2,
+                self.actionSetLocationFilter:  3,
+                self.actionSetDateFilter:      4,
+                },
+            "Locations": {
+                self.actionSetLocationFilter:  0,
+                self.actionSetFirstDateFilter: (1, "First Date ({})"),
+                self.actionSetLastDateFilter:  (2, "Last Date ({})"),
+                self.actionSetCountryFilter:   4,
+                self.actionSetStateFilter:     5,
+                self.actionSetCountyFilter:    6,
+                },
+            }.get(self.listType, {})
+        entry = spec.get(action)
+        if entry is None:
+            return ""
+        column, wording = entry if isinstance(entry, tuple) else (entry, "{}")
+        text = code_FilterMenu.cell(self.tblList, row, column)
+        return wording.format(text) if text else ""
+
+
     def setCountyFilter(self):
         
         if self.listType in ["Checklists", "Locations"]:

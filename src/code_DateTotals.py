@@ -8,6 +8,7 @@ import code_Filter
 import code_SeasonalSort
 import code_MediaRefresh
 import code_Lists
+import code_FilterMenu
 
 # import basic Python libraries
 from copy import deepcopy
@@ -61,6 +62,10 @@ class DateTotals(QMdiSubWindow, form_DateTotals.Ui_frmDateTotals):
         self.tblDateTotals.addAction(self.actionSetDateFilter)
         self.tblMonthTotals.addAction(self.actionSetDateFilterToMonth)
         self.tblYearTotals.addAction(self.actionSetDateFilterToYear)
+        for table, action in ((self.tblDateTotals, self.actionSetDateFilter),
+                              (self.tblMonthTotals, self.actionSetDateFilterToMonth),
+                              (self.tblYearTotals, self.actionSetDateFilterToYear)):
+            code_FilterMenu.installColumns(table, {action: 1})
         
         self.actionSetDateFilter.triggered.connect(self.setDateFilter)
         self.actionSetDateFilterToMonth.triggered.connect(self.setSeasonalRangeFilterToMonth)

@@ -11,6 +11,7 @@ from code_Stylesheet import YBFont
 import code_Filter
 import code_MediaRefresh
 import code_Lists
+import code_FilterMenu
 
 # import basic Python libraries
 from copy import deepcopy
@@ -76,6 +77,11 @@ class LocationTotals(QMdiSubWindow, form_LocationTotals.Ui_frmLocationTotals):
         self.tblStateTotals.addAction(self.actionSetStateFilter)
         self.tblCountyTotals.addAction(self.actionSetCountyFilter)
         self.tblLocationTotals.addAction(self.actionSetLocationFilter)
+        for table, action in ((self.tblCountryTotals, self.actionSetCountryFilter),
+                              (self.tblStateTotals, self.actionSetStateFilter),
+                              (self.tblCountyTotals, self.actionSetCountyFilter),
+                              (self.tblLocationTotals, self.actionSetLocationFilter)):
+            code_FilterMenu.installColumns(table, {action: 1})
         
         self.actionSetCountryFilter.triggered.connect(self.setCountryFilter)
         self.actionSetStateFilter.triggered.connect(self.setStateFilter)
